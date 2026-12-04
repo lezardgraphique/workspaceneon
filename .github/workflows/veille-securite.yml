@@ -1,0 +1,123 @@
+name: Veille sécurité
+# Chaque matin : cherche les failles connues des dépendances et les corrige
+# seule quand c'est possible, selon la règle de Thomas :
+# - faille haute ou critique avec correctif : corrigée directement sur main
+#   (si la vérification de types et le build passent) ;
+# - faille moyenne ou faible : correctif sur une branche securite/… avec une
+#   demande de fusion à valider ;
+# - faille sans correctif : signalée dans un ticket, rien n'est changé.
+# Le contrôle « Sécurité » (securite.yml) reste celui qui bloque les pushes.
+on:
+  schedule:
+    - cron: '23 6 * * *' # 7 h 23 à Paris l'hiver, 8 h 23 l'été (GitHub compte en UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: veille-securite
+  cancel-in-progress: false
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Audit des dépendances
+        id: avant
+        run: |
+          pnpm audit --json > audit-avant.json || true
+          RESUME=resume-avant.md node .github/scripts/audit-resume.mjs audit-avant.json >> "$GITHUB_OUTPUT"
+          {
+            echo "## Failles connues ce matin"
+            cat resume-avant.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Rien à signaler
+        if: steps.avant.outputs.total == '0'
+        run: |
+          echo "RAS : aucune faille connue dans les dépendances." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Correctif automatique
+        id: correctif
+        if: steps.avant.outputs.corrigeables != '0'
+        run: |
+          cp package.json package.avant.json
+          pnpm audit --fix || true
+          node .github/scripts/merge-overrides.mjs || true
+          pnpm install --no-frozen-lockfile
+          pnpm audit --json > audit-apres.json || true
+          RESUME=resume-apres.md node .github/scripts/audit-resume.mjs audit-apres.json > apres.txt
+          cat apres.txt >> "$GITHUB_OUTPUT"
+          # Règles ajoutées, pour le message du commit.
+          node -e "
+            const a = require('./package.avant.json').pnpm?.overrides ?? {}
+            const b = require('./package.json').pnpm?.overrides ?? {}
+            const n = Object.entries(b).filter(([k, v]) => a[k] !== v).map(([k, v]) => '- ' + k + ' → ' + v)
+            require('fs').writeFileSync('regles.txt', n.join('\n') + '\n')
+          "
+          rm -f package.avant.json
+          if git diff --quiet -- package.json pnpm-lock.yaml; then echo "change=non" >> "$GITHUB_OUTPUT"; else echo "change=oui" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Vérifications (types et build)
+        id: verif
+        if: steps.correctif.outputs.change == 'oui'
+        continue-on-error: true
+        run: |
+          npx tsc --noEmit
+          npx vite build
+          # Le build ne doit rien laisser d'autre que le correctif.
+          git checkout -- src/routeTree.gen.ts 2>/dev/null || true
+
+      - name: Faille haute ou critique corrigée → main
+        id: main
+        if: steps.correctif.outputs.change == 'oui' && steps.verif.outcome == 'success' && steps.avant.outputs.hautes != '0' && steps.correctif.outputs.hautes == '0'
+        run: |
+          git config user.name "Veille sécurité"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json pnpm-lock.yaml
+          git commit -m "Sécurité : correction des failles hautes/critiques des dépendances" -m "$(cat regles.txt)" -m "Correctif automatique de la veille sécurité quotidienne (pnpm audit --fix), vérifié par tsc et le build."
+          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
+          echo "Faille haute ou critique corrigée et mise en ligne sur main :" >> "$GITHUB_STEP_SUMMARY"
+          cat regles.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Faille moyenne ou faible (ou vérification en échec) → demande de fusion
+        if: steps.correctif.outputs.change == 'oui' && steps.main.outcome != 'success'
+        run: |
+          branche="securite/$(date -u +%F)-dependances"
+          git config user.name "Veille sécurité"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branche"
+          git add package.json pnpm-lock.yaml
+          git commit -m "Sécurité : mise à jour des dépendances vulnérables" -m "$(cat regles.txt)"
+          git push -f origin "$branche"
+          if [ "${{ steps.verif.outcome }}" = "success" ]; then etat="Vérifications (tsc, build) : réussies."; else etat="⚠️ Vérifications en échec : à regarder avant de fusionner."; fi
+          corps="$(printf '%s\n\n%s\n\n### Règles ajoutées\n%s\n\n### Failles avant\n%s\n\n### Failles restantes\n%s\n' \
+            "Correctif préparé par la veille sécurité quotidienne (pnpm audit --fix)." "$etat" "$(cat regles.txt)" "$(cat resume-avant.md)" "$(cat resume-apres.md)")"
+          if ! gh pr view "$branche" >/dev/null 2>&1; then
+            gh pr create --base main --head "$branche" --title "Sécurité : dépendances vulnérables ($(date -u +%F))" --body "$corps" \
+              || gh issue create --title "Sécurité : correctif prêt sur la branche $branche" \
+                   --body "$(printf '%s\n\nLa demande de fusion n’a pas pu être ouverte automatiquement (réglage du dépôt « Allow GitHub Actions to create pull requests »). Compare et fusionne : https://github.com/${{ github.repository }}/compare/main...%s\n' "$corps" "$branche")"
+          fi
+          echo "Correctif préparé sur la branche $branche (demande de fusion à valider)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Failles sans correctif → ticket
+        if: steps.avant.outputs.sans_correctif != '0'
+        run: |
+          titre="Sécurité : faille sans correctif dans les dépendances"
+          corps="$(printf '%s\n\n%s\n' "La veille sécurité a trouvé des failles pour lesquelles aucune version corrigée n’existe encore. Rien n’a été changé : à surveiller, ou à atténuer dans le code." "$(cat resume-avant.md)")"
+          num="$(gh issue list --state open --search "in:title \"$titre\"" --json number --jq '.[0].number')"
+          if [ -n "$num" ]; then gh issue comment "$num" --body "$corps"; else gh issue create --title "$titre" --body "$corps"; fi
