@@ -520,10 +520,33 @@ const isMetaJson = (t: string) => /^\s*\{/.test(t) && /"host_template_types"|"sm
 
 function metaIn(text: string): { [key: string]: Json } | null {
   if (!/host_template_types|smart_type/.test(text)) return null
-  for (const m of text.matchAll(/\{[^{}]*(?:\[[^\]]*\][^{}]*)*\}/g)) {
-    if (!isMetaJson(m[0])) continue
+  const candidates: { start: number; text: string }[] = []
+  const stack: { close: string; start: number; candidate: boolean }[] = []
+  let objectDepth = 0
+  let inString = false
+  let escaped = false
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (inString) {
+      if (escaped) escaped = false
+      else if (char === '\\') escaped = true
+      else if (char === '"') inString = false
+      continue
+    }
+    if (char === '"') inString = true
+    else if (char === '{' || char === '[') {
+      stack.push({ close: char === '{' ? '}' : ']', start: i, candidate: char === '{' && objectDepth === 0 })
+      if (char === '{') objectDepth++
+    } else if ((char === '}' || char === ']') && stack.at(-1)?.close === char) {
+      const open = stack.pop()!
+      if (open.candidate) candidates.push({ start: open.start, text: text.slice(open.start, i + 1) })
+      if (char === '}') objectDepth--
+    }
+  }
+  for (const candidate of candidates) {
+    if (!isMetaJson(candidate.text)) continue
     try {
-      const v = JSON.parse(m[0])
+      const v = JSON.parse(candidate.text)
       if (v && typeof v === 'object' && !Array.isArray(v)) return v
     } catch {
       /* not this one */

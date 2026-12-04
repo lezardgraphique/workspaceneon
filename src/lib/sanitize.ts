@@ -1,4 +1,4 @@
-import { Parser } from 'htmlparser2'
+import { parseDocument, Parser } from 'htmlparser2'
 
 // Strict HTML sanitizer shared by the server (before anything is stored) and
 // the browser (before anything is shown in the app's own DOM). Allow-list based:
@@ -276,6 +276,27 @@ export function sanitizeHtml(html: string): string {
   if (cache.size > 400) cache.clear()
   cache.set(html, out)
   return out
+}
+
+// Removes complete elements using the HTML parser, not a tag regex: browser
+// end tags may contain whitespace or attributes.
+export function removeHtmlElements(source: string, name: string): string {
+  type Node = { name?: string; startIndex?: number | null; endIndex?: number | null; children?: Node[] }
+  const doc = parseDocument(source, { decodeEntities: false, lowerCaseTags: true, withStartIndices: true, withEndIndices: true }) as unknown as Node
+  const ranges: { start: number; end: number }[] = []
+  const visit = (nodes: Node[] = []) => {
+    for (const node of nodes) {
+      if (node.name === name.toLowerCase() && node.startIndex != null && node.endIndex != null) {
+        ranges.push({ start: node.startIndex, end: node.endIndex + 1 })
+      } else {
+        visit(node.children)
+      }
+    }
+  }
+  visit(doc.children)
+  let html = source
+  for (const { start, end } of ranges.sort((a, b) => b.start - a.start)) html = html.slice(0, start) + html.slice(end)
+  return html
 }
 
 // Plain text value (heading text, labels): tags removed, no markup kept.
