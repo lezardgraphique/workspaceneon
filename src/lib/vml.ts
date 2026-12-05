@@ -46,6 +46,26 @@ export interface VmlButtonParams {
 }
 
 const TOKEN = /\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g
+const TOKEN_PARTS = /(\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\})/g
+
+const escapeHublAttribute = (token: string) => {
+  if (!token.startsWith('{{')) return token
+  const match = /^\{\{(-?)([\s\S]*?)(-?)\}\}$/.exec(token)
+  if (!match) return token
+  const [, leftTrim, expression, rightTrim] = match
+  const trimmed = expression.trimEnd()
+  return /(?:^|\|)\s*escape_attr\s*$/.test(trimmed) ? token : `{{${leftTrim}${trimmed}|escape_attr${expression.slice(trimmed.length)}${rightTrim}}}`
+}
+
+const escapeAttribute = (value: string) =>
+  value
+    .split(TOKEN_PARTS)
+    .map((part, i) =>
+      i % 2
+        ? escapeHublAttribute(part)
+        : part.replace(/&(?![a-z][\da-z]+;|#(?:\d+|x[\da-f]+);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+    )
+    .join('')
 
 // Text width of a bold 15px label (Arial-like metrics, good to a few pixels).
 // A HuBL variable counts for a typical word since its value isn't known.
@@ -74,11 +94,11 @@ export function vmlShape(p: VmlButtonParams): string {
   const shape = p.radius > 0 ? 'roundrect' : 'rect'
   const arc = p.radius > 0 ? ` arcsize="${arcSize(p.radius, p.width, h)}%"` : ''
   const bw = p.borderWidth && p.borderWidth > 0 ? p.borderWidth : 0
-  const stroke = bw ? `stroke="t" strokecolor="${p.borderColor || p.color}" strokeweight="${bw}px"` : 'stroke="f"'
+  const stroke = bw ? `stroke="t" strokecolor="${escapeAttribute(p.borderColor || p.color)}" strokeweight="${bw}px"` : 'stroke="f"'
   const weight = p.bold === false ? 'normal' : 'bold'
-  return `<v:${shape} xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${p.href}" style="height:${h}px;v-text-anchor:middle;width:${p.width}px;"${arc} ${stroke} fillcolor="${p.bg}">
+  return `<v:${shape} xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeAttribute(p.href)}" style="height:${h}px;v-text-anchor:middle;width:${p.width}px;"${arc} ${stroke} fillcolor="${escapeAttribute(p.bg)}">
   <w:anchorlock/>
-  <center style="color:${p.color};font-family:${p.font};font-size:${p.fontSize ?? BUTTON_FONT_SIZE}px;font-weight:${weight};">${p.label}</center>
+  <center style="color:${escapeAttribute(p.color)};font-family:${escapeAttribute(p.font)};font-size:${p.fontSize ?? BUTTON_FONT_SIZE}px;font-weight:${weight};">${escapeAttribute(p.label)}</center>
 </v:${shape}>`
 }
 
@@ -90,8 +110,8 @@ export function msoCell(p: { bg: string; align: 'left' | 'center' | 'right'; loo
   const bw = buttonBorder(p.look)
   const v = p.look.height ? Math.max(0, Math.round((p.look.height - 2 * bw - Math.round(buttonFontSize(p.look) * 1.2)) / 2)) : 12
   const h = p.width ? 0 : SIDE_PADDING
-  const align = p.align === 'left' ? '' : ` align="${p.align}"`
-  const open = `<!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0"${align}><tr><td bgcolor="${p.bg}" align="center"${p.width ? ` width="${p.width}"` : ''} style="background:${p.bg};padding:${v}px ${h}px;${p.border ?? ''}"><![endif]-->`
+  const align = p.align === 'left' ? '' : ` align="${escapeAttribute(p.align)}"`
+  const open = `<!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0"${align}><tr><td bgcolor="${escapeAttribute(p.bg)}" align="center"${p.width ? ` width="${p.width}"` : ''} style="${escapeAttribute(`background:${p.bg};padding:${v}px ${h}px;${p.border ?? ''}`)}"><![endif]-->`
   return [open, '<!--[if mso]></td></tr></table><![endif]-->']
 }
 
@@ -105,7 +125,7 @@ export const notMso = (inner: string) => `<!--[if !mso]><!-->\n${inner}\n<!--<![
 // client reads the CSS background-image and skips the conditional comments.
 export function vmlBackground(p: { src: string; color: string; width: number; inset: [number, number, number, number] }): [string, string] {
   const [t, r, b, l] = p.inset
-  const color = p.color && p.color !== 'transparent' ? ` color="${p.color}"` : ''
-  const open = `<!--[if mso]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${p.width}px;"><v:fill type="frame" aspect="atleast" origin="0.5,0.5" position="0.5,0.5" src="${p.src}"${color} /><v:textbox inset="${l}px,${t}px,${r}px,${b}px" style="mso-fit-shape-to-text:true"><![endif]-->`
+  const color = p.color && p.color !== 'transparent' ? ` color="${escapeAttribute(p.color)}"` : ''
+  const open = `<!--[if mso]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:${p.width}px;"><v:fill type="frame" aspect="atleast" origin="0.5,0.5" position="0.5,0.5" src="${escapeAttribute(p.src)}"${color} /><v:textbox inset="${l}px,${t}px,${r}px,${b}px" style="mso-fit-shape-to-text:true"><![endif]-->`
   return [open, '<!--[if mso]></v:textbox></v:rect><![endif]-->']
 }

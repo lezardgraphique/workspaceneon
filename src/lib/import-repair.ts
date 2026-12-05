@@ -19,6 +19,7 @@ import { collectFields } from './fields'
 import { doctorTemplate, isNeonExport } from './template-doctor'
 import { formatCss, formatTemplate } from './code-format'
 import { legacySpecs } from './hubl-legacy'
+import { removeHtmlElements } from './sanitize'
 import { uid } from './types'
 import type { ModuleTree } from './types'
 
@@ -166,7 +167,7 @@ export function cleanSource(input: string): { code: string; repairs: string[]; s
     .replace(/\{%-?\s*extends\s+[^%]*-?%\}/g, '')
     .replace(/\{%-?\s*block\s+[\w-]+\s*-?%\}/g, '')
     .replace(/\{%-?\s*endblock(?:\s+[\w-]+)?\s*-?%\}/g, '')
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+  code = removeHtmlElements(code, 'script')
   if (code !== before) repairs.push('enveloppe de gabarit (extends / block) ou scripts retirés')
 
   // {% require_css %}<style>…</style>{% end_require_css %}: the styles count.
