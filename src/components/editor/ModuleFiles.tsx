@@ -7,11 +7,13 @@ import { ModuleScript } from './ModuleScript'
 import { ValidatorPanel } from './ValidatorPanel'
 import { formatCss, formatTemplate } from '@/lib/code-format'
 import { verbatimBlock } from '@/lib/hubl'
+import { updateNative } from '@/lib/import-repair'
+import { nativeOf } from '@/lib/native'
 import { keptTemplate } from '@/lib/template-params'
 import { updateNode } from '@/lib/tree'
 import type { ModuleTree } from '@/lib/types'
 
-type File = 'html' | 'css' | 'js' | 'tool'
+type File = 'native' | 'html' | 'css' | 'js' | 'tool'
 
 const TABS: [File, string][] = [
   ['html', 'module.html'],
@@ -39,7 +41,33 @@ export function ModuleFiles({
   onReimport?: () => void
 }) {
   const kept = keptTemplate(tree)!
-  const [file, setFile] = useState<File>('html')
+  // Another tool's code (Mailchimp, Brevo, MJML…): edited in its own syntax; its HuBL
+  // conversion only feeds the preview, so module.html / module.css are not offered.
+  const native = nativeOf(tree)
+  const tabs: [File, string][] = native ? [['native', native.file], ['tool', 'Code de l’outil']] : TABS
+  const [file, setFile] = useState<File>(native ? 'native' : 'html')
+  const [nat, setNat] = useState(native?.source ?? '')
+  const natTyping = useRef(false)
+  const [natError, setNatError] = useState('')
+  useEffect(() => {
+    if (natTyping.current) return
+    setNat(native?.source ?? '')
+  }, [native?.source])
+  useEffect(() => {
+    if (!natTyping.current) return
+    const t = setTimeout(() => {
+      natTyping.current = false
+      if (!native || nat === native.source) return
+      const r = updateNative(nat, tree)
+      if ('error' in r) setNatError(r.error)
+      else {
+        setNatError('')
+        commit(r.tree)
+      }
+    }, 600)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nat])
   const [html, setHtml] = useState(kept.source ?? '')
   const [css, setCss] = useState(kept.sourceCss ?? '')
   const [jump, setJump] = useState<{ line: number; n: number } | undefined>()
@@ -86,7 +114,7 @@ export function ModuleFiles({
   return (
     <>
       <div role="tablist" aria-label="Fichiers du module" className="flex items-center gap-1 overflow-x-auto border-b border-line px-2 py-1.5">
-        {TABS.map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             role="tab"
@@ -104,6 +132,19 @@ export function ModuleFiles({
       <div id="file-panel" role="tabpanel" aria-labelledby={`file-tab-${file}`} className="flex min-h-0 flex-1 flex-col">
         {file === 'tool' ? (
           tool
+        ) : file === 'native' && native ? (
+          <>
+            <p role="status" className={`border-b border-line px-3 py-2 text-xs ${natError ? 'text-pink' : 'text-cyan'}`}>
+              {natError || `Ton code ${native.platform}, exporté tel quel ; l’aperçu le montre converti.`}
+            </p>
+            <CodeEditor
+              value={nat}
+              onChange={(v) => {
+                natTyping.current = true
+                setNat(v)
+              }}
+            />
+          </>
         ) : file === 'js' ? (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <ModuleScript tree={tree} name={name} commit={commit} defaultOpen />

@@ -309,6 +309,12 @@ export interface ModuleTree {
   js?: string
   /** meta.json of an imported module (label, host_template_types, assets…): exported back, our keys on top only where it has none. */
   meta?: { [key: string]: Json }
+  /**
+   * Code of another e-mail tool (Mailchimp, Brevo, MJML…) as given: exported back
+   * byte for byte, edited in its own syntax; the preview uses its HuBL conversion.
+   * See lib/native.ts (`sig` = fingerprint of the converted template).
+   */
+  native?: { platform: string; source: string; sig: string }
 }
 
 export interface ModuleRecord {

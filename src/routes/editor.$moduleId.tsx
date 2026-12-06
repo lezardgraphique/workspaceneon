@@ -248,7 +248,9 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
     const withJs = 'js' in raw ? (raw.js ? raw : (({ js: _j, ...r }) => r)(raw)) : tree.js ? { ...raw, js: tree.js } : raw
     // Same for an imported meta.json (an import without one sets meta: undefined).
     const withMeta = 'meta' in withJs ? (withJs.meta ? withJs : (({ meta: _m, ...r }) => r)(withJs)) : tree.meta ? { ...withJs, meta: tree.meta } : withJs
-    const next = syncExtraFields(withMeta)
+    // Same for another tool's original code (an import sets native, possibly undefined).
+    const withNative = 'native' in withMeta ? (withMeta.native ? withMeta : (({ native: _n, ...r }) => r)(withMeta)) : tree.native ? { ...withMeta, native: tree.native } : withMeta
+    const next = syncExtraFields(withNative)
     pushHistory(tree, next)
     setTree(next)
     setCode(treeToCode(next, name))
@@ -368,7 +370,8 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
   // The module applied is exactly the one the dialog showed (same decisions:
   // kept whole or cut into blocks, fields), with its module.js and meta.json.
   const importWithImages = async ({ tree: prepared, js, meta }: ImportPayload) => {
-    const got = await bringImages(textsOf(prepared).join('\n'))
+    // Another tool's code (Mailchimp, Brevo, MJML…) goes back as written: images keep their addresses.
+    const got = prepared.native ? { map: {}, saved: 0, failed: [] } : await bringImages(textsOf(prepared).join('\n'))
     for (const t of Object.keys(got.map)) brought.current.add(t)
     const { js: _j, meta: _m, ...rest } = withoutDoubts(swapUrls(prepared, got.map))
     void _j

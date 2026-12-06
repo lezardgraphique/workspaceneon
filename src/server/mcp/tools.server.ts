@@ -12,6 +12,7 @@ import { FIELDS_SPEC, FORMAT_SPEC } from '@/lib/maily-prompts'
 import { stripTags } from '@/lib/sanitize'
 import { section as cleanSection } from '@/lib/sanitize-tree'
 import { countBlocks } from '@/lib/tree'
+import { nativeOf } from '@/lib/native'
 import type { ModuleTree, Section } from '@/lib/types'
 import { fetchable, findImageUrls, swapUrls, textsOf } from '@/lib/import-images'
 import { importImages } from '@/server/import-images.server'
@@ -36,6 +37,8 @@ type Args = Record<string, unknown>
 // Code from another tool: its images are copied into Neon Sandbox Pro and the
 // module points to the copies (see src/server/import-images.server.ts).
 async function homeImages(tree: ModuleTree, ctx: ToolContext): Promise<{ tree: ModuleTree; note: string }> {
+  // Another tool's code goes back to that tool as written: its images keep their addresses.
+  if (tree.native) return { tree, note: '' }
   const tokens = findImageUrls(textsOf(tree).join('\n'), ctx.origin).slice(0, 40)
   if (!tokens.length) return { tree, note: '' }
   const got = await importImages(tokens.map(fetchable), ctx.userId, ctx.origin).catch(() => ({}) as Record<string, { url?: string; error?: string }>)
@@ -138,14 +141,22 @@ export const TOOLS: Tool[] = [
     run: async (args, ctx) => {
       const row = await ownModule(ctx.userId, id(args))
       const tree = row.tree as ModuleTree
-      return ok(`Module « ${row.name} ». Le champ « code » est à reprendre tel quel dans modifier_module, avec tes changements.`, {
-        id: row.id,
-        nom: row.name,
-        modifie_le: row.updatedAt.toISOString(),
-        lien: editorUrl(ctx, row.id),
-        champs: fieldsOf(tree),
-        code: codeOf(tree, row.name),
-      })
+      // Another tool's code (Mailchimp, Brevo, MJML…): given in its own syntax, to be sent back in it.
+      const native = nativeOf(tree)
+      return ok(
+        native
+          ? `Module « ${row.name} » : code ${native.platform} d'origine (gardé dans sa syntaxe, exporté tel quel en ${native.file}). Renvoie-le dans modifier_module, en ${native.platform}, avec tes changements.`
+          : `Module « ${row.name} ». Le champ « code » est à reprendre tel quel dans modifier_module, avec tes changements.`,
+        {
+          id: row.id,
+          nom: row.name,
+          modifie_le: row.updatedAt.toISOString(),
+          lien: editorUrl(ctx, row.id),
+          champs: fieldsOf(tree),
+          ...(native ? { outil: native.platform } : {}),
+          code: native ? native.source : codeOf(tree, row.name),
+        },
+      )
     },
   },
   {
@@ -235,9 +246,15 @@ export const TOOLS: Tool[] = [
     annotations: R,
     run: async (args, ctx) => {
       const row = await ownModule(ctx.userId, id(args))
-      const files = exportOf(row.tree as ModuleTree, row.name)
+      const native = nativeOf(row.tree as ModuleTree)
+      const files = { ...(native ? { [native.file]: native.source } : {}), ...exportOf(row.tree as ModuleTree, row.name) }
       await emit(ctx.userId, 'module.exporte', { ...moduleRef(ctx.origin, row), maniere: ctx.source ?? 'mcp' })
-      return ok(`Export de « ${row.name} » (4 fichiers).`, { fichiers: { ...files } })
+      return ok(
+        native
+          ? `Export de « ${row.name} » : ${native.file} est le code ${native.platform} d'origine, identique ; les fichiers module.* en sont la version HubSpot.`
+          : `Export de « ${row.name} » (4 fichiers).`,
+        { fichiers: files },
+      )
     },
   },
   {

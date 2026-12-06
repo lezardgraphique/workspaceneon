@@ -375,6 +375,10 @@ export function sanitizeTree(raw: unknown): ModuleTree {
     ...(t.cut === true ? { cut: true } : {}),
     ...(typeof t.pad === 'number' && Number.isFinite(t.pad) ? { pad: Math.round(Math.min(120, Math.max(0, t.pad))) } : {}),
     // Kept as text (200 KB at most): it only ever runs in the isolated sandbox page.
+    // Another tool's original code: a string never put in the DOM (exported as a file, edited as text).
+    ...(isObj(t.native) && typeof t.native.source === 'string' && t.native.source.length <= 200_000 && typeof t.native.platform === 'string' && /^[\w .+-]{1,40}$/.test(t.native.platform) && typeof t.native.sig === 'string' && /^[0-9a-f]{8}$/.test(t.native.sig)
+      ? { native: { platform: t.native.platform, source: t.native.source, sig: t.native.sig } }
+      : {}),
     ...(typeof t.js === 'string' && t.js.trim() ? { js: t.js.slice(0, 200_000) } : {}),
     ...(t.meta && typeof t.meta === 'object' && !Array.isArray(t.meta) && JSON.stringify(t.meta).length <= 20_000 && safeJson(t.meta) ? { meta: safeJson(t.meta) as { [key: string]: Json } } : {}),
     ...(() => {

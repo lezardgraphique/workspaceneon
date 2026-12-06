@@ -3,6 +3,7 @@ import { Check, Copy, Download, Loader2, UploadCloud, X } from 'lucide-react'
 
 import { standaloneEmail, treeToHubSpot } from '@/lib/hubl'
 import { useEscape } from '@/hooks/use-escape'
+import { nativeOf } from '@/lib/native'
 import type { ModuleTree } from '@/lib/types'
 import { integrationsOverview, notifyExport, publishToHubspot } from '@/server/integrations.functions'
 
@@ -61,13 +62,15 @@ export function ExportDialog({
       setPublishing(false)
     }
   }
-  const files = useMemo(
-    () => ({ 'page.html': standaloneEmail(tree, name), ...treeToHubSpot(tree, name) }),
-    [tree, name],
+  // Code imported from another tool (Mailchimp, Brevo, MJML…): its original file comes first, unchanged.
+  const native = useMemo(() => nativeOf(tree), [tree])
+  const files = useMemo<Record<string, string>>(
+    () => ({ ...(native ? { [native.file]: native.source } : {}), 'page.html': standaloneEmail(tree, name), ...treeToHubSpot(tree, name) }),
+    [tree, name, native],
   )
   // module.js only when the module has JavaScript (web pages).
-  const names = (Object.keys(files) as (keyof typeof files)[]).filter((n) => n !== 'module.js' || files[n])
-  const [active, setActive] = useState<keyof typeof files>('page.html')
+  const names = Object.keys(files).filter((n) => n !== 'module.js' || files[n])
+  const [active, setActive] = useState<string>(native?.file ?? 'page.html')
   const [copied, setCopied] = useState(false)
 
   const copy = async () => {
@@ -77,7 +80,7 @@ export function ExportDialog({
     setTimeout(() => setCopied(false), 1500)
   }
 
-  const download = (file: keyof typeof files) => {
+  const download = (file: string) => {
     const blob = new Blob([files[file]], { type: file.endsWith('.json') ? 'application/json' : 'text/plain' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -103,6 +106,12 @@ export function ExportDialog({
         <div className="flex items-start gap-3 border-b border-line p-5 land:items-center land:px-4 land:py-2">
           <div className="flex-1">
             <h2 className="font-display text-xl font-semibold land:text-base">Exporter le module</h2>
+            {native && (
+              <p className="mt-1 text-sm text-cyan land:hidden">
+                <code className="font-mono">{native.file}</code> est ton code {native.platform} d’origine, identique à l’import (avec tes modifications de
+                l’onglet Code) : recolle-le tel quel dans {native.platform}.
+              </p>
+            )}
             <p className="mt-1 text-sm text-mute land:hidden">
               <code className="font-mono text-cyan">page.html</code> contient le rendu complet, prêt pour un email ou une page web.
               Les fichiers <code className="font-mono text-cyan">module.html</code>, <code className="font-mono text-cyan">fields.json</code> et{' '}

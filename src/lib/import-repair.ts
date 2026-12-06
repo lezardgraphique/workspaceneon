@@ -20,6 +20,8 @@ import { doctorTemplate, isNeonExport } from './template-doctor'
 import { formatCss, formatTemplate } from './code-format'
 import { legacySpecs, normalizeHubl, readsModule } from './hubl-legacy'
 import { isDataScript, removeHtmlElements } from './sanitize'
+import { fingerprint, mainPlatform } from './native'
+import { keptTemplate } from './template-params'
 import { uid } from './types'
 import type { ModuleTree } from './types'
 
@@ -116,7 +118,7 @@ function finishDelimiters(code: string): { code: string; n: number } {
 }
 
 /** Cleans and repairs pasted code; `repairs` says what was done, in French. */
-export function cleanSource(input: string): { code: string; repairs: string[]; specs: FieldSpec[] } {
+export function cleanSource(input: string): { code: string; repairs: string[]; specs: FieldSpec[]; platforms: string[] } {
   const repairs: string[] = []
   const specs: FieldSpec[] = []
   let code = input.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
@@ -238,7 +240,7 @@ export function cleanSource(input: string): { code: string; repairs: string[]; s
       repairs.push(`${plural(fixed.fixed, 'erreur corrigée', 'erreurs corrigées')} par le validateur (fermetures manquantes ou en trop, balises HuBL inachevées, guillemets…)`)
     }
   }
-  return { code: code.trim(), repairs, specs }
+  return { code: code.trim(), repairs, specs, platforms: foreign.platforms }
 }
 
 // ---------------------------------------------------------------------------
@@ -557,11 +559,18 @@ export function prepareImport(input: ImportInput, current: ModuleTree): Prepared
   // A HubSpot module as downloaded (its fields.json, or code reading module.x
   // before any conversion; {% module %} tags of a template are converted, not kept).
   const hubspot = !clean.specs.length && (!!fj?.length || readsModule(html))
-  const whole = fromFields || input.split ? null : keepTemplateWhole(source, tree, specs, moduleCss, hubspot)
+  // Code of another e-mail tool (Mailchimp, Brevo, MJML…): kept in its own syntax
+  // (lib/native.ts). Its HuBL conversion is only the preview; kept whole so the
+  // module stays exactly that code.
+  const platform = !fromFields && !input.split && !hubspot && !css.trim() && input.html.trim() && clean.code !== input.html.trim() ? mainPlatform(clean.platforms, input.html) : null
+  const whole = fromFields || input.split ? null : keepTemplateWhole(source, tree, specs, moduleCss, hubspot || !!platform)
   if (whole) {
     ;({ tree, applied } = applyValues(whole.tree, foreign?.values ?? null))
-    repairs.push(whole.reason)
+    repairs.push(platform ? `Code ${platform} gardé dans sa syntaxe : l’export le rend identique, l’aperçu le montre converti` : whole.reason)
   } else if (input.split && hubspot) tree = { ...tree, cut: true }
+  // Always set (even empty): an import replaces the original code of the module before.
+  const kept = platform && whole ? keptTemplate(tree) : null
+  tree = { ...tree, native: kept ? { platform: platform!, source: input.html, sig: fingerprint(kept.source ?? '') } : undefined }
   return { ok: true, tree, source, specs, values: foreign?.values ?? null, repairs, fromFields, foreign, fieldsJson: fj, applied, wiring }
 }
 
@@ -742,4 +751,23 @@ function blockSpecs(tree: ModuleTree, source: string): FieldSpec[] {
     else if (b.type === 'image') out.push({ name: f.name, label: d.label ?? f.label, type: 'image', default: { src: b.src, alt: b.alt } })
   }
   return out.filter((s) => !s.name.includes('.')).map((s) => ({ ...s, raw: { name: s.name, label: s.label, type: s.type, required: false, locked: false, default: s.default } }))
+}
+
+/**
+ * Another tool's code edited in its own syntax (Code tab): converted again for the
+ * preview, the module keeps the edited original. The values set in Champs for
+ * fields that still exist with the same type are kept. Null (with a French reason)
+ * when the code is no longer that tool's code.
+ */
+export function updateNative(source: string, current: ModuleTree): { tree: ModuleTree } | { error: string } {
+  const was = current.native?.platform
+  const prep = prepareImport({ html: source }, current)
+  if (!prep.ok) return { error: prep.error }
+  if (!prep.tree.native) return { error: `Ce code n’est plus reconnu comme du code ${was ?? 'd’un autre outil'} : rien n’a été appliqué.` }
+  const old = new Map((current.fields ?? []).map((f) => [f.name, f]))
+  const fields = prep.tree.fields?.map((f) => {
+    const o = old.get(f.name)
+    return o && o.type === f.type && o.default !== undefined ? { ...f, default: o.default } : f
+  })
+  return { tree: { ...prep.tree, ...(fields ? { fields } : {}), js: current.js, meta: current.meta } }
 }

@@ -33,6 +33,10 @@ const treeSchema = z
     vml: z.boolean().optional(),
     pad: z.number().optional(),
     cut: z.boolean().optional(),
+    // Without them zod would drop the module's JavaScript, its meta.json and another tool's original code.
+    js: z.string().optional(),
+    meta: z.record(z.string(), z.any()).optional(),
+    native: z.object({ platform: z.string(), source: z.string(), sig: z.string() }).optional(),
   })
   .refine((t) => JSON.stringify(t).length < 500_000, 'Module trop volumineux')
   .transform((t) => sanitizeTree(t))
