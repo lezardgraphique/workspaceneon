@@ -10,6 +10,7 @@ import { BrandPanel, MemoriesPanel } from '@/components/BrandSettings'
 import { DeleteAccount } from '@/components/DeleteAccount'
 import { LegalLink } from '@/components/LegalLink'
 import { SiteSecurity } from '@/components/SiteSecurity'
+import { HealthPanel } from '@/components/HealthPanel'
 import { MIN_PASSWORD, checkPassword } from '@/lib/password'
 import { createToken, listTokens, revokeToken } from '@/server/api-tokens.functions'
 import type { TokenInfo } from '@/server/api-tokens.functions'
@@ -115,6 +116,7 @@ function Compte() {
         <McpTokens />
         <DeleteAccount />
       </main>
+      <HealthPanel />
       <SiteSecurity />
       <footer className="pb-10 text-center text-sm">
         <LegalLink />

@@ -48,6 +48,8 @@ export const RULES: Array<{ test: (path: string, method: string) => boolean; rul
   { test: (p) => p === '/countdown.gif', rule: { name: 'countdown', max: 300, windowMs: MIN } },
   // Freeing the old offline model copy of the account (one call per device).
   { test: (p) => p.startsWith('/modele-local/'), rule: { name: 'model', max: 10, windowMs: MIN } },
+  // « Santé de l'outil »: public status (monitors) and the hourly run.
+  { test: (p) => p === '/api/sante', rule: { name: 'sante', max: 30, windowMs: MIN } },
   // MCP server: many users' AI clients can share an IP; each token also has its own limit (120/min, mcp.$.ts).
   { test: (p) => p.startsWith('/mcp/'), rule: { name: 'mcp', max: 600, windowMs: MIN } },
   { test: (p, m) => p.startsWith('/api/files/') && m === 'DELETE', rule: { name: 'delete', max: 60, windowMs: MIN } },

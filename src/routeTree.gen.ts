@@ -22,6 +22,7 @@ import { Route as ApiGenerateRouteImport } from './routes/api.generate'
 import { Route as ApiImagesRouteImport } from './routes/api.images'
 import { Route as ApiImportImagesRouteImport } from './routes/api.import-images'
 import { Route as ApiMailyRouteImport } from './routes/api.maily'
+import { Route as ApiSanteRouteImport } from './routes/api.sante'
 import { Route as ApiWidgetRouteImport } from './routes/api.widget'
 import { Route as EditorModuleIdRouteImport } from './routes/editor.$moduleId'
 import { Route as McpSplatRouteImport } from './routes/mcp.$'
@@ -94,6 +95,11 @@ const ApiMailyRoute = ApiMailyRouteImport.update({
   path: '/api/maily',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSanteRoute = ApiSanteRouteImport.update({
+  id: '/api/sante',
+  path: '/api/sante',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWidgetRoute = ApiWidgetRouteImport.update({
   id: '/api/widget',
   path: '/api/widget',
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/api/images': typeof ApiImagesRoute
   '/api/import-images': typeof ApiImportImagesRoute
   '/api/maily': typeof ApiMailyRoute
+  '/api/sante': typeof ApiSanteRoute
   '/api/widget': typeof ApiWidgetRoute
   '/editor/$moduleId': typeof EditorModuleIdRoute
   '/mcp/$': typeof McpSplatRoute
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/api/images': typeof ApiImagesRoute
   '/api/import-images': typeof ApiImportImagesRoute
   '/api/maily': typeof ApiMailyRoute
+  '/api/sante': typeof ApiSanteRoute
   '/api/widget': typeof ApiWidgetRoute
   '/editor/$moduleId': typeof EditorModuleIdRoute
   '/mcp/$': typeof McpSplatRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/api/images': typeof ApiImagesRoute
   '/api/import-images': typeof ApiImportImagesRoute
   '/api/maily': typeof ApiMailyRoute
+  '/api/sante': typeof ApiSanteRoute
   '/api/widget': typeof ApiWidgetRoute
   '/editor/$moduleId': typeof EditorModuleIdRoute
   '/mcp/$': typeof McpSplatRoute
@@ -205,6 +214,7 @@ export interface FileRouteTypes {
     | '/api/images'
     | '/api/import-images'
     | '/api/maily'
+    | '/api/sante'
     | '/api/widget'
     | '/editor/$moduleId'
     | '/mcp/$'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/api/images'
     | '/api/import-images'
     | '/api/maily'
+    | '/api/sante'
     | '/api/widget'
     | '/editor/$moduleId'
     | '/mcp/$'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/api/images'
     | '/api/import-images'
     | '/api/maily'
+    | '/api/sante'
     | '/api/widget'
     | '/editor/$moduleId'
     | '/mcp/$'
@@ -269,6 +281,7 @@ export interface RootRouteChildren {
   ApiImagesRoute: typeof ApiImagesRoute
   ApiImportImagesRoute: typeof ApiImportImagesRoute
   ApiMailyRoute: typeof ApiMailyRoute
+  ApiSanteRoute: typeof ApiSanteRoute
   ApiWidgetRoute: typeof ApiWidgetRoute
   EditorModuleIdRoute: typeof EditorModuleIdRoute
   McpSplatRoute: typeof McpSplatRoute
@@ -370,6 +383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMailyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sante': {
+      id: '/api/sante'
+      path: '/api/sante'
+      fullPath: '/api/sante'
+      preLoaderRoute: typeof ApiSanteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/widget': {
       id: '/api/widget'
       path: '/api/widget'
@@ -429,6 +449,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiImagesRoute: ApiImagesRoute,
   ApiImportImagesRoute: ApiImportImagesRoute,
   ApiMailyRoute: ApiMailyRoute,
+  ApiSanteRoute: ApiSanteRoute,
   ApiWidgetRoute: ApiWidgetRoute,
   EditorModuleIdRoute: EditorModuleIdRoute,
   McpSplatRoute: McpSplatRoute,

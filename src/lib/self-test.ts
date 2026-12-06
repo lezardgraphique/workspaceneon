@@ -54,7 +54,8 @@ async function attempt(results: TestResult[], area: TestResult['area'], name: st
   }
 }
 
-function engineOn(t: ModuleTree, label: string) {
+/** Round trip, syntax, export and preview of one module: what went wrong (French). */
+export function engineOn(t: ModuleTree, label: string) {
   const problems: string[] = []
   const code = treeToCode(t, label)
   const back = codeToTree(code, t)
@@ -72,6 +73,21 @@ function engineOn(t: ModuleTree, label: string) {
   const html = previewEmail(t, label)
   if (!/<html/i.test(html) || html.length < 200) problems.push('aperçu vide')
   return problems
+}
+
+/** A sample HubSpot module is recognised with its exact field names: what went wrong (French). */
+export function sampleImportProblems(): string[] {
+  const sample = `<table role="presentation" width="100%"><tr><td style="padding:24px;background:#ffffff">
+<h2 style="color:#1d1d1b">{{ module.titre }}</h2><p>{{ module.intro }}</p>
+<img src="{{ module.visuel.src }}" alt="{{ module.visuel.alt }}" width="560">
+{% if module.afficher_cta %}<a href="{{ module.cta_link.url.href }}" style="display:inline-block;background:#e0006f;color:#ffffff;padding:12px 22px;border-radius:8px">{{ module.cta_text }}</a>{% endif %}
+{% for c in module.cartes %}<p>{{ c.nom }}</p>{% endfor %}
+</td></tr></table>`
+  const rec = recognizeCode(sample, { width: 600, bg: '#f2f2f7', font: 'Arial', sections: [] })
+  if (!rec.ok) return [`code d'exemple non reconnu (${rec.error})`]
+  const names = new Set([...collectFields(rec.tree).map((f) => f.name), ...(rec.tree.fields ?? []).map((f) => f.name)])
+  const missing = ['titre', 'intro', 'visuel', 'afficher_cta', 'cartes'].filter((n) => !names.has(n))
+  return missing.length ? [`champs non reconnus : ${missing.join(', ')}`] : []
 }
 
 // The modules a complete e-mail library usually has (to spot what is missing).
@@ -100,17 +116,8 @@ export async function runSelfTests(ctx: TestContext): Promise<TestResult[]> {
     return bad.length ? { status: 'fail', detail: bad.join(' ; ') } : { status: 'ok', detail: 'aller-retour stable, code valide, export et aperçu corrects' }
   })
   await attempt(results, 'Moteur', 'Import de code existant (champs exacts)', () => {
-    const sample = `<table role="presentation" width="100%"><tr><td style="padding:24px;background:#ffffff">
-<h2 style="color:#1d1d1b">{{ module.titre }}</h2><p>{{ module.intro }}</p>
-<img src="{{ module.visuel.src }}" alt="{{ module.visuel.alt }}" width="560">
-{% if module.afficher_cta %}<a href="{{ module.cta_link.url.href }}" style="display:inline-block;background:#e0006f;color:#ffffff;padding:12px 22px;border-radius:8px">{{ module.cta_text }}</a>{% endif %}
-{% for c in module.cartes %}<p>{{ c.nom }}</p>{% endfor %}
-</td></tr></table>`
-    const rec = recognizeCode(sample, { width: 600, bg: '#f2f2f7', font: 'Arial', sections: [] })
-    if (!rec.ok) return { status: 'fail', detail: `code d'exemple non reconnu (${rec.error})` }
-    const names = new Set([...collectFields(rec.tree).map((f) => f.name), ...(rec.tree.fields ?? []).map((f) => f.name)])
-    const missing = ['titre', 'intro', 'visuel', 'afficher_cta', 'cartes'].filter((n) => !names.has(n))
-    return missing.length ? { status: 'fail', detail: `champs non reconnus : ${missing.join(', ')}` } : { status: 'ok', detail: 'titre, texte, image, condition et répétition reconnus avec leurs noms exacts' }
+    const missing = sampleImportProblems()
+    return missing.length ? { status: 'fail', detail: missing.join(' ; ') } : { status: 'ok', detail: 'titre, texte, image, condition et répétition reconnus avec leurs noms exacts' }
   })
 
   // ---- Open module: what e-mail clients and readers will get
