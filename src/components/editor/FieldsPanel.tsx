@@ -225,8 +225,35 @@ function ValueEditor({ f, value, set }: { f: ExtraField; value: Json | undefined
           <input type="checkbox" checked={d === true} onChange={(e) => set(e.target.checked)} className="size-4 accent-pink" /> Activé
         </label>
       )
-    case 'choice':
-      return select(String(d ?? ''), (f.options ?? []).map((x) => [x.value, x.label]), set, 'Valeur')
+    case 'choice': {
+      const opts = f.options ?? []
+      // Several choices at once (« multiple » in fields.json): a list of values, one box each.
+      if (f.spec?.multiple === true || Array.isArray(d)) {
+        const on = Array.isArray(d) ? d.map(String) : d === null || d === undefined || d === '' ? [] : [String(d)]
+        return (
+          <div className="grid gap-1" role="group" aria-label="Valeurs choisies">
+            {opts.map((x) => (
+              <label key={x.value} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={on.includes(x.value)}
+                  onChange={(e) => set(opts.map((o) => o.value).filter((v) => (v === x.value ? e.target.checked : on.includes(v))))}
+                  className="size-4 accent-pink"
+                />
+                {x.label}
+              </label>
+            ))}
+          </div>
+        )
+      }
+      const value = d === null || d === undefined ? '' : String(d)
+      // A value that is none of the choices (empty default…) shows as « Aucun » instead of looking like the first one.
+      const list: [string, string][] = opts.map((x) => [x.value, x.label])
+      if (!opts.some((x) => x.value === value)) list.unshift([value, value ? `${value} (hors liste)` : 'Aucun'])
+      // Only one choice known (guessed from one comparison in the code): « Aucun » lets the other case show.
+      else if (opts.length < 2 && value !== '') list.unshift(['', 'Aucun'])
+      return select(value, list, set, 'Valeur')
+    }
     case 'date':
     case 'datetime':
       return (

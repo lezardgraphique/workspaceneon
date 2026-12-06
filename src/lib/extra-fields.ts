@@ -165,7 +165,7 @@ class Analyzer {
       if (base && m[1] === 'range' && /^\s*[),]/.test(plain.slice((m.index ?? 0) + m[0].length))) this.at([...base, ...segs.slice(1)])?.funcs.add('range')
     }
     // Comparisons with literals: x == 'a', 'a' == x, x is equalto 'a', x in ['a', 'b'].
-    const cmp = /([A-Za-z_][\w.]*)\s*(?:==|!=|is\s+(?:not\s+)?(?:equalto|sameas))\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*==\s*([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s+(?:not\s+)?in\s*\[([^\]]*)\]/g
+    const cmp = /([A-Za-z_][\w.]*)(?:\s*\|\s*[A-Za-z_]\w*(?:\([^)]*\))?)*\s*(?:==|!=|is\s+(?:not\s+)?(?:equalto|sameas))\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*==\s*([A-Za-z_][\w.]*)(?:\s*\|\s*[A-Za-z_]\w*(?:\([^)]*\))?)*|([A-Za-z_][\w.]*)(?:\s*\|\s*[A-Za-z_]\w*(?:\([^)]*\))?)*\s+(?:not\s+)?in\s*\[([^\]]*)\]/g
     for (const m of text.matchAll(cmp)) {
       const ref = m[1] ?? m[4] ?? m[5]
       const segs = ref.split('.')

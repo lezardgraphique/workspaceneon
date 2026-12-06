@@ -276,6 +276,9 @@ const TESTS: Record<string, (v: unknown, ...a: unknown[]) => boolean> = {
   containing: (v, o) => (Array.isArray(v) ? v.includes(o) : toStr(v).includes(toStr(o))),
 }
 
+// Tests that take an argument (written with or without brackets).
+const TEST_ARG = new Set(['equalto', 'sameas', 'ne', 'eq', 'lt', 'lessthan', 'le', 'gt', 'greaterthan', 'ge', 'divisibleby', 'within', 'string_containing', 'string_startingwith', 'containing'])
+
 const TOKEN =
   /\s*(?:(\d+(?:\.\d+)?)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|([A-Za-z_]\w*)|(==|!=|<=|>=|\/\/|[-+*/%~<>()[\]{},.:|=]))/y
 
@@ -452,7 +455,9 @@ export function compileExpr(src: string): Fn {
         const negate = isId('not')
         if (negate) i++
         const name = toks[i++]?.v ?? 'defined'
-        const arg = isOp('(') ? (i++, ((e) => (eatOp(')'), e))(ternary())) : undefined
+        // Jinja takes one argument without brackets too: `x is equalto "dark"`, `n is divisibleby 3`.
+        const bare = !isOp('(') && TEST_ARG.has(name) && i < toks.length && !['and', 'or', 'else', 'if', 'not', 'is', 'in'].includes(toks[i].v) && !(toks[i].t === 'op' && !['(', '[', '{', '-'].includes(toks[i].v))
+        const arg = isOp('(') ? (i++, ((e) => (eatOp(')'), e))(ternary())) : bare ? add() : undefined
         l = (s) => {
           const test = TESTS[name]
           const res = test ? test(a(s), arg?.(s)) : false
