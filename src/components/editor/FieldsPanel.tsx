@@ -11,6 +11,7 @@ import { FIELD_KIND, collectFields } from '@/lib/fields'
 import type { FieldBlock, ModuleField } from '@/lib/fields'
 import { updateNode } from '@/lib/tree'
 import { keptTemplate } from '@/lib/template-params'
+import { stripTags } from '@/lib/sanitize'
 import { TemplateParams } from './TemplateParams'
 import type { Block, ExtraField, ExtraFieldType, Json, ModuleTree } from '@/lib/types'
 
@@ -145,11 +146,12 @@ const move = (list: Json[], from: number, to: number): Json[] => {
   return next
 }
 // A short title for a repeated item: its first plain text (title, name, label…).
+const plainTitle = (s: string) => stripTags(s.slice(0, 2000)).replace(/\s+/g, ' ').trim().slice(0, 40)
 function itemTitle(v: Json): string {
-  if (typeof v === 'string') return v.replace(/<[^>]*>/g, '').trim().slice(0, 40)
+  if (typeof v === 'string') return plainTitle(v)
   if (!v || typeof v !== 'object' || Array.isArray(v)) return ''
   for (const x of Object.values(v)) {
-    if (typeof x === 'string' && x.trim() && !/^(https?:|\/|#|data:)/.test(x)) return x.replace(/<[^>]*>/g, '').trim().slice(0, 40)
+    if (typeof x === 'string' && x.trim() && !/^(https?:|\/|#|data:)/.test(x)) return plainTitle(x)
   }
   return ''
 }
@@ -166,29 +168,32 @@ function ValueEditor({ f, value, set }: { f: ExtraField; value: Json | undefined
     const one = { ...f, repeater: false }
     return (
       <div className="space-y-2">
-        {list.map((it, i) => (
-          <div key={i} className="rounded-md border border-line p-2">
-            <div className="mb-1.5 flex items-center gap-1">
-              <span className={`${caption} mb-0 min-w-0 flex-1 truncate`}>
-                Élément {i + 1}
-                {itemTitle(it) && <span className="normal-case tracking-normal text-mute/80"> · {itemTitle(it)}</span>}
-              </span>
-              <button type="button" disabled={i === 0} onClick={() => set(move(list, i, i - 1))} className={itemBtn} aria-label={`Monter l'élément ${i + 1}`}>
-                <ArrowUp className="size-3.5" />
-              </button>
-              <button type="button" disabled={i === list.length - 1} onClick={() => set(move(list, i, i + 1))} className={itemBtn} aria-label={`Descendre l'élément ${i + 1}`}>
-                <ArrowDown className="size-3.5" />
-              </button>
-              <button type="button" onClick={() => set([...list.slice(0, i + 1), clone(it), ...list.slice(i + 1)])} className={itemBtn} aria-label={`Dupliquer l'élément ${i + 1}`}>
-                <Copy className="size-3.5" />
-              </button>
-              <button type="button" onClick={() => set(list.filter((_, j) => j !== i))} className={`${itemBtn} hover:text-pink`} aria-label={`Retirer l'élément ${i + 1}`}>
-                <X className="size-3.5" />
-              </button>
+        {list.map((it, i) => {
+          const title = itemTitle(it)
+          return (
+            <div key={i} className="rounded-md border border-line p-2">
+              <div className="mb-1.5 flex items-center gap-1">
+                <span className={`${caption} mb-0 min-w-0 flex-1 truncate`}>
+                  Élément {i + 1}
+                  {title && <span className="normal-case tracking-normal text-mute/80"> · {title}</span>}
+                </span>
+                <button type="button" disabled={i === 0} onClick={() => set(move(list, i, i - 1))} className={itemBtn} aria-label={`Monter l'élément ${i + 1}`}>
+                  <ArrowUp className="size-3.5" />
+                </button>
+                <button type="button" disabled={i === list.length - 1} onClick={() => set(move(list, i, i + 1))} className={itemBtn} aria-label={`Descendre l'élément ${i + 1}`}>
+                  <ArrowDown className="size-3.5" />
+                </button>
+                <button type="button" onClick={() => set([...list.slice(0, i + 1), clone(it), ...list.slice(i + 1)])} className={itemBtn} aria-label={`Dupliquer l'élément ${i + 1}`}>
+                  <Copy className="size-3.5" />
+                </button>
+                <button type="button" onClick={() => set(list.filter((_, j) => j !== i))} className={`${itemBtn} hover:text-pink`} aria-label={`Retirer l'élément ${i + 1}`}>
+                  <X className="size-3.5" />
+                </button>
+              </div>
+              <ValueEditor f={one} value={it} set={(v) => set(list.map((x, j) => (j === i ? v : x)))} />
             </div>
-            <ValueEditor f={one} value={it} set={(v) => set(list.map((x, j) => (j === i ? v : x)))} />
-          </div>
-        ))}
+          )
+        })}
         {/* A new item starts from the field's own default (not a copy: « Dupliquer » does that). */}
         <button type="button" onClick={() => set([...list, blankItem(one, list)])} className="text-xs text-cyan underline hover:text-white">
           + Ajouter un élément

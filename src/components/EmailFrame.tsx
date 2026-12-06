@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+
+import { inertHubl } from '@/lib/sanitize'
 
 // Renders a full email HTML document in a sandboxed iframe (no scripts), sized
 // to its content and scaled down to fit its container when it is narrower
@@ -29,6 +31,9 @@ export function EmailFrame({
   const frame = useRef<HTMLIFrameElement>(null)
   const [boxWidth, setBoxWidth] = useState(width)
   const [height, setHeight] = useState(maxHeight ?? 480)
+  // An image address still in HuBL (a loop left uninterpreted…) would be
+  // requested as a page of the app (/editor/{{ pic.src }}): kept aside instead.
+  const srcDoc = useMemo(() => inertHubl(html), [html])
 
   useLayoutEffect(() => {
     const el = box.current
@@ -63,7 +68,7 @@ export function EmailFrame({
       <iframe
         ref={frame}
         title={title}
-        srcDoc={html}
+        srcDoc={srcDoc}
         onLoad={onLoad}
         loading="lazy"
         sandbox={interactive ? 'allow-same-origin allow-popups allow-popups-to-escape-sandbox' : 'allow-same-origin'}
