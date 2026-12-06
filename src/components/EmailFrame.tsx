@@ -46,10 +46,12 @@ export function EmailFrame({
 
   // Follow the content height (images load after the document).
   const cleanup = useRef<() => void>(() => {})
+  const handled = useRef<Document | null>(null)
   const onLoad = () => {
-    cleanup.current()
     const doc = frame.current?.contentDocument
-    if (!doc?.body) return
+    if (!doc?.body || handled.current === doc) return
+    cleanup.current()
+    handled.current = doc
     onDocument?.(doc)
     // body, not documentElement: the latter never gets smaller than the frame.
     const measure = () => setHeight(Math.max(40, doc.body.scrollHeight))
@@ -59,6 +61,21 @@ export function EmailFrame({
     cleanup.current = () => ro.disconnect()
   }
   useEffect(() => () => cleanup.current(), [])
+  // The load event can come before React listens (a frame shown already loaded):
+  // measure anyway once the document is there, so the frame never keeps its
+  // starting height around a short module.
+  useEffect(() => {
+    let tries = 0
+    const t = setInterval(() => {
+      const doc = frame.current?.contentDocument
+      if (doc?.readyState === 'complete' && doc.body?.childNodes.length) {
+        clearInterval(t)
+        onLoad()
+      } else if (++tries > 40) clearInterval(t)
+    }, 50)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [srcDoc])
 
   const scale = Math.min(1, boxWidth / width)
   const shown = maxHeight ? Math.min(height, maxHeight) : height
