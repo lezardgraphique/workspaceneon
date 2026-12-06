@@ -19,7 +19,7 @@ import { collectFields } from './fields'
 import { doctorTemplate, isNeonExport } from './template-doctor'
 import { formatCss, formatTemplate } from './code-format'
 import { legacySpecs, normalizeHubl, readsModule } from './hubl-legacy'
-import { removeHtmlElements } from './sanitize'
+import { isDataScript, removeHtmlElements } from './sanitize'
 import { uid } from './types'
 import type { ModuleTree } from './types'
 
@@ -185,7 +185,8 @@ export function cleanSource(input: string): { code: string; repairs: string[]; s
     .replace(/\{%-?\s*extends\s+[^%]*-?%\}/g, '')
     .replace(/\{%-?\s*block\s+[\w-]+\s*-?%\}/g, '')
     .replace(/\{%-?\s*endblock(?:\s+[\w-]+)?\s*-?%\}/g, '')
-  if (/<script/i.test(code)) code = removeHtmlElements(code, 'script')
+  // Data scripts (application/json) are output, not code: they stay (the preview never shows them).
+  if (/<script/i.test(code)) code = removeHtmlElements(code, 'script', isDataScript)
   if (code !== before) repairs.push('enveloppe de gabarit (extends / block) ou scripts retirés')
 
   // {% require_css %}<style>…</style>{% end_require_css %}: the styles count.

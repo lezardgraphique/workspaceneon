@@ -29,7 +29,8 @@ const countBlocks = (list: Block[]) => {
         block.cells.forEach(walk)
       } else if (!isLogicBlock(block)) {
         blocks++
-        if (block.type === 'raw') raw++
+        // A template kept whole on purpose (an imported module) is not « free code ».
+        if (block.type === 'raw' && !block.verbatim) raw++
       }
     }
   }

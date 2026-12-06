@@ -510,6 +510,12 @@ export function lintCode(code: string): LintResult {
 
   // --- HTML ----------------------------------------------------------------
   const inBranch = (pos: number) => branchy.some(([a, b]) => pos > a && pos < b)
+  // Markup HuBL prints itself (`{% set T = '<table …' %}{{ T }}…</table>`, macros returning
+  // tags): its elements open or close out of sight, so their « missing » or « extra »
+  // tags are not errors and are never removed or added automatically.
+  const printed = new Set<string>()
+  for (const t of tokens) if (t.kind !== 'comment') for (const m of code.slice(t.start, t.end).matchAll(/<\/?([a-zA-Z][\w:-]*)/g)) printed.add(m[1].toLowerCase())
+  const autoFix = (name: string, pos: number) => !inBranch(pos) && !printed.has(name)
   for (const u of html.unterminated) {
     issues.push({
       severity: 'error',
@@ -524,7 +530,7 @@ export function lintCode(code: string): LintResult {
       severity: 'warning',
       line: lineAt(e.start),
       message: `</${e.name}> sans <${e.name}> correspondant`,
-      fix: { label: `Supprimer ce </${e.name}> en trop`, edits: [remove(e)], safe: !inBranch(e.start) },
+      fix: { label: `Supprimer ce </${e.name}> en trop`, edits: [remove(e)], safe: autoFix(e.name, e.start) },
     })
   }
   const skippedBy = new Map<HtmlEvent, HtmlEvent[]>()
@@ -536,7 +542,7 @@ export function lintCode(code: string): LintResult {
         severity: 'warning',
         line: lineAt(o.start),
         message: `<${o.name}> n'est pas refermé avant </${before.name}>`,
-        fix: { label: `Ajouter </${o.name}> juste avant </${before.name}> (ligne ${lineAt(before.start)})`, edits: [insertAt(before.start, `</${o.name}>`)], safe: !inBranch(o.start) },
+        fix: { label: `Ajouter </${o.name}> juste avant </${before.name}> (ligne ${lineAt(before.start)})`, edits: [insertAt(before.start, `</${o.name}>`)], safe: autoFix(o.name, o.start) && !printed.has(before.name) },
       })
     }
   }
@@ -545,7 +551,7 @@ export function lintCode(code: string): LintResult {
       severity: 'warning',
       line: lineAt(o.start),
       message: `<${o.name}> n'est jamais refermé`,
-      fix: { label: `Ajouter </${o.name}> à la fin du code`, edits: [insertAt(endOfCode, `</${o.name}>`)], safe: !inBranch(o.start) },
+      fix: { label: `Ajouter </${o.name}> à la fin du code`, edits: [insertAt(endOfCode, `</${o.name}>`)], safe: autoFix(o.name, o.start) },
     })
   }
 

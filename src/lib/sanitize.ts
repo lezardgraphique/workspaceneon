@@ -280,14 +280,14 @@ export function sanitizeHtml(html: string): string {
 
 // Removes complete elements using the HTML parser, not a tag regex: browser
 // end tags may contain whitespace or attributes.
-export function removeHtmlElements(source: string, name: string): string {
-  type Node = { name?: string; startIndex?: number | null; endIndex?: number | null; children?: Node[] }
+export function removeHtmlElements(source: string, name: string, keep?: (attribs: Record<string, string>) => boolean): string {
+  type Node = { name?: string; attribs?: Record<string, string>; startIndex?: number | null; endIndex?: number | null; children?: Node[] }
   const doc = parseDocument(source, { decodeEntities: false, lowerCaseTags: true, withStartIndices: true, withEndIndices: true }) as unknown as Node
   const ranges: { start: number; end: number }[] = []
   const visit = (nodes: Node[] = []) => {
     for (const node of nodes) {
       if (node.name === name.toLowerCase() && node.startIndex != null && node.endIndex != null) {
-        ranges.push({ start: node.startIndex, end: node.endIndex + 1 })
+        if (!keep?.(node.attribs ?? {})) ranges.push({ start: node.startIndex, end: node.endIndex + 1 })
       } else {
         visit(node.children)
       }
@@ -298,6 +298,10 @@ export function removeHtmlElements(source: string, name: string): string {
   for (const { start, end } of ranges.sort((a, b) => b.start - a.start)) html = html.slice(0, start) + html.slice(end)
   return html
 }
+
+// A data script (JSON a template carries for another service, e.g. a countdown's
+// settings): never run, part of the module's output, so an import keeps it.
+export const isDataScript = (attribs: Record<string, string>): boolean => /^\s*application\/(?:ld\+)?json\s*$/i.test(attribs.type ?? '')
 
 // Plain text value (heading text, labels): tags removed, no markup kept.
 export function stripTags(s: string): string {

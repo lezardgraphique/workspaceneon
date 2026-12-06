@@ -67,7 +67,9 @@ export function parseCode(code: string, opts: { current?: ModuleTree; fieldsJson
     if (neon) {
       const check = validateModuleCode(code, current, fj ?? undefined)
       if (!check.ok || !check.tree) return { ok: false, summary: check.summary, issues: check.issues, warnings: check.warnings }
-      const tree = sanitizeTree(syncExtraFields(check.tree, fj ?? undefined, code))
+      // Neon code is the module itself, not an imported source: the fields it already
+      // has (imported definitions, the user's edits) are kept, as in the editor's Code tab.
+      const tree = sanitizeTree(syncExtraFields(fj ? check.tree : { ...check.tree, fields: check.tree.fields ?? current.fields }, fj ?? undefined))
       return { ok: true, tree, summary: check.summary, issues: [], warnings: check.warnings }
     }
     // Any other HTML/HuBL (or only a fields.json / module JSON): the repairing

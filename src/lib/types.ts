@@ -279,6 +279,11 @@ export interface ExtraField {
   order?: string[]
   /** An empty list in its definition: the items shown are examples (sampleItems), exported as [] while unchanged. */
   sample?: boolean
+  /**
+   * The imported default as written (JSON text): the database reorders object keys, so
+   * while the value is unchanged the export writes it back exactly as it came in.
+   */
+  rawDefault?: string
 }
 
 export interface ModuleTree {

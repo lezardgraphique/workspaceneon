@@ -126,6 +126,7 @@ export function retypeField(tree: ModuleTree, path: FieldPath, type: ExtraFieldT
     children: type === 'group' ? (old.children ?? []) : undefined,
     options: type === 'choice' ? (old.options?.length ? old.options : [{ value: 'option_1', label: 'Option 1' }, { value: 'option_2', label: 'Option 2' }]) : undefined,
     noDefault: undefined,
+    rawDefault: undefined,
   }
   const fresh = defaultFor({ ...next, default: undefined, repeater: false })
   // A text read as rich text (or the reverse) keeps its words; other types start from their default.

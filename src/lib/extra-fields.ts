@@ -691,6 +691,8 @@ export function fromSpec(raw: Record<string, unknown>): ExtraField | null {
   const d = asJson(def)
   field.default = d !== undefined && d !== null ? d : def === null ? null : standIn(field)
   if (!('default' in raw)) field.noDefault = true
+  // Objects and lists keep the order of their keys as written (see exportDefault).
+  if (def && typeof def === 'object') field.rawDefault = JSON.stringify(def)
   field.order = Object.keys(raw)
   // A list that starts empty (default: []) would show nothing at all:
   // example items stand in for it until the user changes them.
@@ -730,17 +732,28 @@ function fillSample(c: ExtraField, v: Json, i: number): Json {
   return v
 }
 
+// Same value whatever the order of object keys: a saved module comes back from the
+// database (jsonb) with its keys reordered, and is still the same value.
+const canon = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon((v as Record<string, unknown>)[k])])) : v
+export const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(canon(a)) === JSON.stringify(canon(b))
+
 // Still the example items (never edited): the export writes the empty list of the original.
-export const isSample = (f: ExtraField) => !!f.sample && JSON.stringify(f.default) === JSON.stringify(sampleItems(f))
+export const isSample = (f: ExtraField) => !!f.sample && sameJson(f.default, sampleItems(f))
 
 // Value shown for a field whose definition gives none.
 const standIn = (f: ExtraField): Json => (f.type === 'choice' && f.options?.length ? f.options[0].value : defaultFor({ ...f, default: undefined }))
 // Still the stand-in (never edited): the export writes no default, like the original.
-const isStandIn = (f: ExtraField) => !!f.noDefault && JSON.stringify(f.default) === JSON.stringify(standIn(f))
+const isStandIn = (f: ExtraField) => !!f.noDefault && sameJson(f.default, standIn(f))
 
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
+
+// Names HubSpot refuses for a module field (« 'id' is not allowed as a module field
+// name »): a template may read them (`module.id|default('x')`, a value HubSpot fills
+// itself), but they never become fields, or the module couldn't go back to HubSpot.
+export const RESERVED_FIELD_NAMES = new Set(['id'])
 
 // Fields used by the code, typed from their uses; with a fields.json, its
 // definitions win (all of them, even those the code doesn't reference).
@@ -748,6 +761,7 @@ export function analyzeFieldRefs(code: string, given: FieldSpec[] = []): ExtraFi
   const specs = withLegacySpecs(code, given) ?? []
   const a = new Analyzer()
   a.run(code)
+  for (const r of RESERVED_FIELD_NAMES) a.roots.delete(r)
   const css = [...code.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n')
   if (css) for (const n of a.roots.values()) cssChoices(n, css)
   const out: ExtraField[] = []
@@ -847,6 +861,18 @@ export function scopeValue(f: ExtraField): Json {
   return withCss(hs, v)
 }
 
+// The value to export: the imported one as written while it is unchanged
+// (same keys and values, whatever their order after a save), else the current one.
+function exportDefault(f: ExtraField, value: unknown): unknown {
+  if (!f.rawDefault || value === undefined) return value
+  try {
+    const raw: unknown = JSON.parse(f.rawDefault)
+    return sameJson(raw, value) ? raw : value
+  } catch {
+    return value
+  }
+}
+
 // One entry of fields.json: the imported definition when there is one (exact),
 // otherwise a complete HubSpot definition of the type.
 export function hubspotField(f: ExtraField): Record<string, unknown> {
@@ -870,7 +896,7 @@ function fieldOut(f: ExtraField): Record<string, unknown> {
     const one: Json = Object.fromEntries((f.children ?? []).map((c) => [c.name, c.default ?? defaultFor(c)]))
     if (isStandIn(f)) return { ...base, children: kids }
     if (isSample(f)) return { ...base, children: kids, default: [] }
-    return { ...base, children: kids, default: f.default ?? (f.repeater ? [one, one] : one) }
+    return { ...base, children: kids, default: exportDefault(f, f.default) ?? (f.repeater ? [one, one] : one) }
   }
   if (isStandIn(f)) return f.type === 'choice' ? { ...(f.spec ? {} : { display_width: null, multiple: false, display: 'select' }), ...base, choices: (f.options ?? []).map((o) => [o.value, o.label]) } : base
   if (f.type === 'choice') {
@@ -881,5 +907,5 @@ function fieldOut(f: ExtraField): Record<string, unknown> {
       default: f.default ?? defaultFor(f),
     }
   }
-  return { ...base, default: isSample(f) ? [] : f.default === undefined ? defaultFor(f) : f.default }
+  return { ...base, default: isSample(f) ? [] : f.default === undefined ? defaultFor(f) : exportDefault(f, f.default) }
 }

@@ -271,11 +271,24 @@ function fieldDefault(type: ExtraFieldType, v: unknown): Json | undefined {
     case 'image': {
       if (!isObj(v)) return undefined
       const src = str(v.src, 2000)
-      return { ...(safeJson(v) as { [k: string]: Json }), src: isSafeUrl(src, true) ? src : '', alt: stripTags(str(v.alt, 200)), width: num(v.width, 600, 1, 4000), height: num(v.height, 300, 1, 4000) }
+      // HubSpot's own values come back as they were: an alt left null stays null and a
+      // size HubSpot didn't set is not invented (fields.json identical after a round trip).
+      const img: { [k: string]: Json } = { ...(safeJson(v) as { [k: string]: Json }), src: isSafeUrl(src, true) ? src : '', alt: v.alt === null ? null : stripTags(str(v.alt, 200)) }
+      for (const [k, def] of [['width', 600], ['height', 300]] as const) {
+        if (v[k] === undefined) delete img[k]
+        else img[k] = v[k] === null ? null : num(v[k], def, 1, 4000)
+      }
+      return img
     }
     case 'color':
       // An empty colour stays empty (the module's |default(…) then applies, as in HubSpot), never black.
-      return isObj(v) ? { color: v.color == null || (typeof v.color === 'string' && !v.color.trim()) ? '' : safeColor(v.color, '#000000'), opacity: num(v.opacity, 100, 0, 100) } : undefined
+      // HubSpot's « no colour » (color and opacity null) is kept as null, so the value round-trips.
+      return isObj(v)
+        ? {
+            color: v.color === null ? null : v.color === undefined || (typeof v.color === 'string' && !v.color.trim()) ? '' : safeColor(v.color, '#000000'),
+            opacity: v.opacity === null ? null : num(v.opacity, 100, 0, 100),
+          }
+        : undefined
     default:
       return undefined
   }
@@ -293,6 +306,8 @@ function extraField(raw: unknown, depth = 0): ExtraField | null {
   if (raw.noDefault === true) out.noDefault = true
   if (Array.isArray(raw.order) && raw.order.length <= 60 && raw.order.every((k: unknown) => typeof k === 'string' && k.length <= 60)) out.order = raw.order as string[]
   if (raw.sample === true) out.sample = true
+  // Only ever used when it equals the sanitized default (see exportDefault in extra-fields.ts).
+  if (typeof raw.rawDefault === 'string' && raw.rawDefault.length <= 200_000) out.rawDefault = raw.rawDefault
   const spec = specObj(raw.spec)
   if (spec) out.spec = spec
   // Simple values are checked by type; groups, lists and HubSpot-only types as bounded JSON.
