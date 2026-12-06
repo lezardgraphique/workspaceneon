@@ -1,5 +1,5 @@
 // Code of another e-mail tool (Mailchimp, Brevo, Klaviyo, MJML, Marketo,
-// Salesforce AMPscript, Mailjet, Handlebars…) kept in its own syntax.
+// Salesforce AMPscript, Mailjet, Handlebars, Shopify, SendGrid…) kept in its own syntax.
 //
 // The import converts it to HuBL for the preview only (foreign-syntax.ts): the
 // module keeps the original text in `ModuleTree.native`, the export gives it back
@@ -53,6 +53,6 @@ export function mainPlatform(platforms: string[], code = ''): string | null {
   if (!platforms.length) return null
   // Klaviyo's Liquid: its own tags and data roots.
   if (platforms.includes('Liquid') && /\{%-?\s*(?:unsubscribe|manage_preferences|web_view)\b|\{\{\s*(?:person|event|organization)\./.test(code)) return 'Klaviyo'
-  for (const p of ['Brevo', 'Klaviyo', 'MJML', 'Marketo', 'AMPscript', 'Mailchimp', 'Mailjet', 'Handlebars', 'Liquid']) if (platforms.includes(p)) return p
+  for (const p of ['Brevo', 'Klaviyo', 'Shopify', 'SendGrid', 'MJML', 'Marketo', 'AMPscript', 'Mailchimp', 'Mailjet', 'Handlebars', 'Liquid']) if (platforms.includes(p)) return p
   return platforms[0]
 }

@@ -374,11 +374,13 @@ function convertHandlebars(code: string): { code: string; n: number } {
 // ---------------------------------------------------------------------------
 // Liquid / Django templates → HuBL.
 
+// Shopify's Liquid (notifications, themes): its objects and money filters.
+const SHOPIFY_MARK = /\{\{[^}]*\|\s*(?:money(?:_with_currency|_without_currency|_without_trailing_zeros)?|img_url|image_url|asset_url|product_img_url)\b|\{\{-?\s*(?:shop|order|checkout|line_item|cart|product)\.\w|\{%-?\s*for\s+\w+\s+in\s+(?:line_items|subtotal_line_items|order\.line_items|cart\.items|fulfillment\.fulfillment_line_items)\b|\{\{-?\s*(?:order_name|order_status_url|shop_name)\b/
 const LIQUID_MARK = /\{%-?\s*(?:assign|capture|comment|elsif|case|when|endcase|tablerow|render|liquid|increment|decrement|cycle|unsubscribe|manage_preferences|web_view|connected_content|abort_message|load|firstof|with|empty)\b|forloop\.|\{\{[^}]*\|\s*\w+\s*:/
 const LIQUID_FILTERS: Record<string, string> = {
   upcase: 'upper', downcase: 'lower', capitalize: 'capitalize', strip: 'trim', lstrip: 'trim', rstrip: 'trim', size: 'length', length: 'length',
   date: 'datetimeformat', escape: 'escape', escape_once: 'escape', url_encode: 'urlencode', urlencode: 'urlencode', truncate: 'truncate', truncatechars: 'truncate',
-  truncatewords: 'wordcount', join: 'join', first: 'first', last: 'last', reverse: 'reverse', sort: 'sort', uniq: 'unique', round: 'round', abs: 'abs',
+  truncatewords: 'wordcount', money: '', money_with_currency: '', money_without_currency: '', money_without_trailing_zeros: '', img_url: '', image_url: '', join: 'join', first: 'first', last: 'last', reverse: 'reverse', sort: 'sort', uniq: 'unique', round: 'round', abs: 'abs',
   replace: 'replace', remove: 'replace', split: 'split', title: 'title', lower: 'lower', upper: 'upper', default: 'default', striptags: 'striptags',
   strip_html: 'striptags', newline_to_br: 'replace', floatformat: 'round', safe: '', raw: '', json: 'tojson', jsonify: 'tojson', map: 'map', where: 'selectattr',
 }
@@ -678,6 +680,26 @@ function convertAmpscript(code: string): { code: string; n: number; dropped: num
 }
 
 // ---------------------------------------------------------------------------
+// SendGrid (dynamic templates: Handlebars, plus its <%asm_…%> unsubscribe tags).
+
+const SENDGRID_MARK = /<%\s*asm_\w+\s*%>|\{\{\{\s*(?:unsubscribe|unsubscribe_preferences)\s*\}\}\}|\[(?:Unsubscribe|Unsubscribe_Preferences)\]|\{\{\s*insert\s+\w+\s+["']default=/
+
+function convertSendGrid(code: string): { code: string; n: number } {
+  if (!SENDGRID_MARK.test(code)) return { code, n: 0 }
+  let n = 1
+  const link = (v: string) => (n++, `{{ ${v} }}`)
+  code = code
+    .replace(/<%\s*asm_(?:group|global)_unsubscribe_raw_url\s*%>/g, () => link('unsubscribe_link'))
+    .replace(/<%\s*asm_preferences_raw_url\s*%>/g, () => link('subscription_preference_url'))
+    .replace(/<%\s*asm_\w+\s*%>/g, () => link('unsubscribe_link'))
+    .replace(/\{\{\{\s*unsubscribe\s*\}\}\}|\[Unsubscribe\]/g, () => link('unsubscribe_link'))
+    .replace(/\{\{\{\s*unsubscribe_preferences\s*\}\}\}|\[Unsubscribe_Preferences\]/g, () => link('subscription_preference_url'))
+    // {{insert name "default=ami"}} → name|default("ami")
+    .replace(/\{\{\s*insert\s+([\w.]+)\s+["']default=([^"']*)["']\s*\}\}/g, (_m, v: string, d: string) => (n++, `{{ ${v}|default(${quote(d)}) }}`))
+  return { code, n }
+}
+
+// ---------------------------------------------------------------------------
 // Mailjet ([[var:x:"…"]], {{var:x}}, [[data:x]], [[UNSUB_LINK_FR]]…).
 
 function convertMailjet(code: string): { code: string; n: number } {
@@ -826,6 +848,13 @@ export function convertForeign(input: string): ForeignResult {
     repairs.push(`Mailjet : ${plural(mj2.n, 'variable convertie', 'variables converties')}`)
   }
 
+  const sg = convertSendGrid(code)
+  if (sg.n) {
+    code = sg.code
+    platforms.push('SendGrid')
+    repairs.push(`SendGrid : ${plural(sg.n, 'balise convertie', 'balises converties')} (liens de désinscription, insert…)`)
+  }
+
   const hb = convertHandlebars(code)
   if (hb.n) {
     code = hb.code
@@ -833,10 +862,12 @@ export function convertForeign(input: string): ForeignResult {
     repairs.push(`Handlebars / Mustache : ${plural(hb.n, 'balise convertie', 'balises converties')} ({{#if}}, {{#each}}, commentaires…)`)
   }
 
-  const liq = convertLiquid(code, platforms.length > 0 && !hubspot)
-  if (liq.n || liq.removed || liq.dropped) {
+  const shopify = !hubspot && !platforms.includes('SendGrid') && !platforms.includes('Handlebars') && SHOPIFY_MARK.test(code)
+  const liq = convertLiquid(code, (platforms.length > 0 || shopify) && !hubspot)
+  if (liq.n || liq.removed || liq.dropped || shopify) {
     code = liq.code
-    if (!platforms.includes('Handlebars')) platforms.push('Liquid')
+    if (shopify) platforms.push('Shopify')
+    else if (!platforms.includes('Handlebars')) platforms.push('Liquid')
     const extra = [liq.removed ? `${plural(liq.removed, 'balise sans équivalent retirée', 'balises sans équivalent retirées')} (inclusions, appels externes…)` : '', liq.dropped ? `${plural(liq.dropped, 'filtre inconnu retiré', 'filtres inconnus retirés')}` : '']
       .filter(Boolean)
       .join(', ')
@@ -844,8 +875,8 @@ export function convertForeign(input: string): ForeignResult {
   }
 
   // Brevo writes contact attributes in capitals.
-  const brevo = /\{\{\s*contact\.[A-Z][A-Z0-9_]+|\{\{\s*params\.\w|\{\{\s*(?:mirror|unsubscribe|update_profile)\s*\}\}/.test(code)
-  if (brevo && !hubspot) platforms.push('Brevo')
+  const brevo = /\{\{\s*contact\.[A-Z][A-Z0-9_]+|\{\{\s*params\.\w|(?:^|[^{])\{\{\s*(?:mirror|unsubscribe|update_profile)\s*\}\}(?!\})/.test(code)
+  if (brevo && !hubspot && !platforms.includes('SendGrid')) platforms.push('Brevo')
 
   // Free variables of another tool: the module's fields, the contact, its links.
   if (platforms.length && !hubspot) {

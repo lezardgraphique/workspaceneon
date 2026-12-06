@@ -227,7 +227,7 @@ export function HubSpotImport({ tree, onImport, onClose }: { tree: ModuleTree; o
               (fields.json, ou le JSON d’un autre outil). Les champs gardent leurs noms, types et réglages exacts ; ceux que le code n’utilisait pas sont rendus opérationnels.
             </p>
             <p className="mt-1 text-xs text-mute">
-              Le code d’autres plateformes est converti : Liquid (Shopify, Klaviyo, Braze, Brevo), Handlebars et Mustache, balises Mailchimp, AMPscript, Mailjet, Marketo et MJML. Les variables de personnalisation sont reliées au contact, les autres données deviennent des champs, et la logique sans effet visible est masquée.
+              Le code d’autres plateformes est converti : Liquid (Shopify, Klaviyo, Braze, Brevo), Handlebars et Mustache (SendGrid…), balises Mailchimp, AMPscript, Mailjet, Marketo et MJML. Les variables de personnalisation sont reliées au contact, les autres données deviennent des champs, et la logique sans effet visible est masquée.
             </p>
           </div>
           <button onClick={onClose} aria-label="Fermer" className="rounded p-1.5 text-mute hover:bg-white/10 hover:text-white">
