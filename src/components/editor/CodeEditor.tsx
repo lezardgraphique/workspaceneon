@@ -51,9 +51,24 @@ export function CodeEditor({
     const start = lines.slice(0, idx).reduce((n, l) => n + l.length + 1, 0)
     ta.focus()
     ta.setSelectionRange(start, start + lines[idx].length)
-    const lh = parseFloat(getComputedStyle(ta).lineHeight) || 20
-    ta.scrollTop = Math.max(0, idx * lh - ta.clientHeight / 3)
-    if (preRef.current) preRef.current.scrollTop = ta.scrollTop
+    // Lines wrap, so the line's height comes from the highlighted copy: a marker
+    // put at its start gives its exact position.
+    const pre = preRef.current
+    let top = idx * (parseFloat(getComputedStyle(ta).lineHeight) || 20)
+    if (pre) {
+      const probe = document.createElement('pre')
+      probe.className = pre.className
+      probe.style.cssText = `position:absolute;visibility:hidden;inset:0;height:auto;width:${pre.clientWidth}px`
+      probe.textContent = value.slice(0, start)
+      const mark = document.createElement('span')
+      mark.textContent = '\u200b'
+      probe.appendChild(mark)
+      pre.parentElement?.appendChild(probe)
+      top = mark.offsetTop - parseFloat(getComputedStyle(probe).paddingTop || '0')
+      probe.remove()
+    }
+    ta.scrollTop = Math.max(0, top - ta.clientHeight / 3)
+    if (pre) pre.scrollTop = ta.scrollTop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump?.n])
 
@@ -91,7 +106,7 @@ export function CodeEditor({
         autoCapitalize="off"
         autoComplete="off"
         aria-label="Code du module"
-        className="code-layer absolute inset-0 h-full w-full resize-none overflow-auto overscroll-contain bg-transparent text-transparent caret-pink outline-none selection:bg-pink/30"
+        className="code-layer absolute inset-0 h-full w-full resize-none overflow-y-auto overscroll-contain bg-transparent text-transparent caret-pink outline-none selection:bg-pink/30"
       />
     </div>
   )

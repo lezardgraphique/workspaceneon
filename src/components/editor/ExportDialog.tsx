@@ -166,7 +166,7 @@ export function ExportDialog({
             {published.text}
           </p>
         )}
-        <pre tabIndex={0} role="region" aria-label={`Contenu de ${active}`} className="min-h-0 flex-1 overflow-auto bg-void p-4 font-mono text-xs leading-relaxed text-[#d9d9ec]">{files[active]}</pre>
+        <pre tabIndex={0} role="region" aria-label={`Contenu de ${active}`} className="min-h-0 flex-1 overflow-auto bg-void p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all text-[#d9d9ec]">{files[active]}</pre>
       </div>
     </div>
   )

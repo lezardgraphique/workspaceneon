@@ -197,7 +197,14 @@ body {
 .code-layer {
   font: 12.5px/1.65 var(--font-mono);
   tab-size: 2;
-  white-space: pre;
+  /* Long lines wrap inside the screen. Both layers wrap at the same points:
+     same width (the gutter is reserved on both, even where one has no
+     scrollbar) and the same breaking rules. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  scrollbar-gutter: stable;
+  overflow-x: hidden;
   padding: 16px;
   margin: 0;
 }
