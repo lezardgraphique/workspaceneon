@@ -9,6 +9,7 @@ import type { FieldPath } from './field-edit'
 import { treeToHubSpot } from './hubl'
 import { prepareImport, upgradeImported } from './import-repair'
 import { isNeonExport } from './template-doctor'
+import { validateSyntax } from './validator'
 import type { Block, ExtraField, ExtraFieldType, ModuleTree } from './types'
 
 export interface ImportScan {
@@ -91,6 +92,12 @@ export function scanImport(tree: ModuleTree): ImportScan {
     code = treeToHubSpot(next, '')['module.html']
   } catch {
     code = ''
+  }
+  // HuBL the old cut left unbalanced ({% endif %} / {% endfor %} alone, {% if %} never closed…): HubSpot refuses the module.
+  const lint = code ? validateSyntax(code) : null
+  if (lint && lint.errors) {
+    const first = lint.issues.find((i) => i.severity === 'error')
+    reimport.push(`le code exporté a ${lint.errors} erreur${lint.errors > 1 ? 's' : ''} de HuBL${first ? ` (${first.message}, ligne ${first.line})` : ''} : HubSpot le refuserait, réimporte les fichiers d’origine`)
   }
   if (code) {
     const fresh = analyzeFieldRefs(code)
