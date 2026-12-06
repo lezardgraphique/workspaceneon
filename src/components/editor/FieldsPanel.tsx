@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Braces, ImageIcon, Plus, RotateCcw, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Braces, Copy, ImageIcon, Plus, RotateCcw, X } from 'lucide-react'
 
 import { ImageUpload } from './ImageUpload'
 import { PhotoButton } from './PhotoButton'
@@ -136,6 +136,30 @@ function JsonValue({ value, set }: { value: Json | undefined; set: (v: Json) => 
 }
 
 // Value editor for any field, nested groups and repeated items included.
+const itemBtn = 'inline-flex size-6 items-center justify-center rounded text-mute hover:text-white disabled:opacity-30 disabled:hover:text-mute'
+const clone = (v: Json): Json => JSON.parse(JSON.stringify(v ?? null)) as Json
+const move = (list: Json[], from: number, to: number): Json[] => {
+  const next = [...list]
+  const [it] = next.splice(from, 1)
+  next.splice(to, 0, it)
+  return next
+}
+// A short title for a repeated item: its first plain text (title, name, label…).
+function itemTitle(v: Json): string {
+  if (typeof v === 'string') return v.replace(/<[^>]*>/g, '').trim().slice(0, 40)
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return ''
+  for (const x of Object.values(v)) {
+    if (typeof x === 'string' && x.trim() && !/^(https?:|\/|#|data:)/.test(x)) return x.replace(/<[^>]*>/g, '').trim().slice(0, 40)
+  }
+  return ''
+}
+// The default of one item; a group keeps the shape of the items already there.
+function blankItem(f: ExtraField, list: Json[]): Json {
+  const d = defaultFor(f)
+  if (d !== null && d !== undefined && !(typeof d === 'object' && !Array.isArray(d) && !Object.keys(d).length)) return clone(d)
+  return clone((list.at(-1) ?? d) as Json)
+}
+
 function ValueEditor({ f, value, set }: { f: ExtraField; value: Json | undefined; set: (v: Json) => void }) {
   if (f.repeater) {
     const list = Array.isArray(value) ? value : []
@@ -144,16 +168,29 @@ function ValueEditor({ f, value, set }: { f: ExtraField; value: Json | undefined
       <div className="space-y-2">
         {list.map((it, i) => (
           <div key={i} className="rounded-md border border-line p-2">
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className={caption}>Élément {i + 1}</span>
-              <button onClick={() => set(list.filter((_, j) => j !== i))} className="text-xs text-mute underline hover:text-pink" aria-label={`Retirer l'élément ${i + 1}`}>
-                Retirer
+            <div className="mb-1.5 flex items-center gap-1">
+              <span className={`${caption} mb-0 min-w-0 flex-1 truncate`}>
+                Élément {i + 1}
+                {itemTitle(it) && <span className="normal-case tracking-normal text-mute/80"> · {itemTitle(it)}</span>}
+              </span>
+              <button type="button" disabled={i === 0} onClick={() => set(move(list, i, i - 1))} className={itemBtn} aria-label={`Monter l'élément ${i + 1}`}>
+                <ArrowUp className="size-3.5" />
+              </button>
+              <button type="button" disabled={i === list.length - 1} onClick={() => set(move(list, i, i + 1))} className={itemBtn} aria-label={`Descendre l'élément ${i + 1}`}>
+                <ArrowDown className="size-3.5" />
+              </button>
+              <button type="button" onClick={() => set([...list.slice(0, i + 1), clone(it), ...list.slice(i + 1)])} className={itemBtn} aria-label={`Dupliquer l'élément ${i + 1}`}>
+                <Copy className="size-3.5" />
+              </button>
+              <button type="button" onClick={() => set(list.filter((_, j) => j !== i))} className={`${itemBtn} hover:text-pink`} aria-label={`Retirer l'élément ${i + 1}`}>
+                <X className="size-3.5" />
               </button>
             </div>
             <ValueEditor f={one} value={it} set={(v) => set(list.map((x, j) => (j === i ? v : x)))} />
           </div>
         ))}
-        <button onClick={() => set([...list, (list.at(-1) ?? defaultFor(one)) as Json])} className="text-xs text-cyan underline hover:text-white">
+        {/* A new item starts from the field's own default (not a copy: « Dupliquer » does that). */}
+        <button type="button" onClick={() => set([...list, blankItem(one, list)])} className="text-xs text-cyan underline hover:text-white">
           + Ajouter un élément
         </button>
       </div>
@@ -197,7 +234,7 @@ function ValueEditor({ f, value, set }: { f: ExtraField; value: Json | undefined
           type={f.type === 'date' ? 'date' : 'datetime-local'}
           className={input}
           value={toLocal(d).slice(0, f.type === 'date' ? 10 : 16)}
-          onChange={(e) => e.target.value && set(new Date(e.target.value).getTime())}
+          onChange={(e) => set(e.target.value ? new Date(e.target.value).getTime() : null)}
           aria-label="Valeur"
         />
       )

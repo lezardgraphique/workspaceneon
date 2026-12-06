@@ -109,11 +109,23 @@ function inHubl(code: string, fix: (s: string) => string): string {
 
 const DATA_PROPS: Record<string, string> = { value: '', html: '', color: '.color', src: '.src', alt: '.alt' }
 
+// {% set m = module %}: `m` stands for the module itself (m.title = module.title).
+const MODULE_ALIAS = /\{%-?\s*set\s+([A-Za-z_]\w*)\s*=\s*(?:module|widget)\s*-?%\}/g
+const moduleAliases = (code: string) => [...new Set([...code.matchAll(MODULE_ALIAS)].map((m) => m[1]))].filter((n) => n !== 'module' && n !== 'widget')
+
+/**
+ * The code reads the module's fields: module.x, module['x'], widget.x,
+ * widget_data.x, or an alias of the module ({% set m = module %}).
+ */
+export const readsModule = (code: string) => /\b(?:module|widget)(?:\.[A-Za-z_]|\s*\[\s*['"][A-Za-z_])|\bwidget_data\.[A-Za-z_]/.test(code) || moduleAliases(code).length > 0
+
 export function normalizeHubl(code: string): string {
-  if (!/[[\]]|widget_data|\{%-?\s*(widget_block|text|header|rich_text|raw_html|image|linked_image|image_src|boolean|choice|color)\s/.test(code)) return code
+  if (!/[[\]]|widget_data|\{%-?\s*(widget_block|text|header|rich_text|raw_html|image|linked_image|image_src|boolean|choice|color|set)\s/.test(code)) return code
   const out = scan(code).code
+  const aliases = moduleAliases(out).map((a) => new RegExp(`(^|[^\\w.])${a}(?=\\s*(?:\\.[A-Za-z_]|\\[\\s*['"]))`, 'g'))
   return inHubl(out, (s) =>
-    s
+    aliases
+      .reduce((t, re) => t.replace(re, '$1module'), s)
       .replace(/(\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)((?:\s*\[\s*(['"])[A-Za-z_]\w*\3\s*\])+)/g, (_m, head: string, tail: string) => head + tail.replace(DICT, '.$2').replace(/\s+/g, ''))
       .replace(/\bwidget_data\.([A-Za-z_]\w*)(?:\.(value|html|color|src|alt)\b)?/g, (_m, n: string, p?: string) => `module.${n}${p ? DATA_PROPS[p] : ''}`),
   )

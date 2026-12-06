@@ -9,6 +9,7 @@
 // params.CODE, *|COUPON|*…) becomes editable module fields. Pure (no DOM).
 import { parseDocument } from 'htmlparser2'
 import { FILTER_NAMES } from './hubl-render'
+import { readsModule } from './hubl-legacy'
 import type { FieldSpec } from './module-fields'
 
 export interface ForeignResult {
@@ -788,7 +789,7 @@ export function convertForeign(input: string): ForeignResult {
   const platforms: string[] = []
   const specs: FieldSpec[] = []
   let code = input
-  const hubspot = /\bmodule\.[A-Za-z_]|\bwidget(?:_data)?\.|\{%-?\s*(?:module|dnd_module|inline_text|inline_rich_text|widget_block)\b/.test(code)
+  const hubspot = readsModule(code) || /\bmodule\.[A-Za-z_]|\bwidget(?:_data)?\.|\{%-?\s*(?:module|dnd_module|inline_text|inline_rich_text|widget_block)\b/.test(code)
 
   const mj = mjmlToHtml(code)
   if (mj !== null) {

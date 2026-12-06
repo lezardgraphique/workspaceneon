@@ -9,7 +9,7 @@ import { isSafeUrl, sanitizeCssText, sanitizeHtml as strictHtml, sanitizeStyle }
 import type { FieldBinding, FieldSpec } from './module-fields'
 import { olAttr, olParse, olStyle } from './outlook'
 import { protectHubl, restoreDom, restoreTree } from './hubl-protect'
-import { normalizeHubl, withLegacySpecs } from './hubl-legacy'
+import { normalizeHubl, readsModule, withLegacySpecs } from './hubl-legacy'
 import { classAttr, columnWidths, dividerLine, headingLine, headingWeight, hasSpacing, hideClass, hideStyle, marginCss, responsiveCss, safeBgImage, sectionPad, spacingAttrs, spacingOf, spacingParse, textLine } from './look'
 import { buttonBold, buttonBorder, buttonBorderColor, buttonFontSize, buttonWidth, msoCell, msoOnly, notMso, outlookHeight, vmlBackground, vmlShape } from './vml'
 import { uid } from './types'
@@ -355,7 +355,7 @@ export function syncExtraFields(tree: ModuleTree, specs?: FieldSpec[], source?: 
   const prev = new Map((tree.fields ?? []).map((f) => [f.name, f]))
   const exposed = exposedNames(tree)
   let fields: ExtraField[] = []
-  if (/\b(module|widget)\./.test(code) || specs?.length) {
+  if (readsModule(code) || specs?.length) {
     fields = analyzeFieldRefs(code, specs)
       .filter((f) => !exposed.has(f.name))
       .map((f) => (specs?.length || source ? f : (prev.get(f.name) ?? f)))
@@ -692,7 +692,7 @@ export function codeToTree(code: string, fallback: ModuleTree, specs?: FieldSpec
     const binding = bindFieldsFromCode(imported, src, withLegacySpecs(cleaned, specs))
     // A HubSpot module: its fields are the ones it declares. Its other texts,
     // buttons and images stay fixed content instead of becoming new fields.
-    if (/\b(module|widget)\.[A-Za-z_]/.test(src)) markFixed(binding.tree.sections)
+    if (readsModule(src)) markFixed(binding.tree.sections)
     return { ok: true, imported: true, tree: binding.tree, binding }
   }
   const g = (k: string) => mod?.getAttribute(`data-${k}`) ?? null
