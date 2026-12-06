@@ -50,6 +50,8 @@ export const RULES: Array<{ test: (path: string, method: string) => boolean; rul
   { test: (p) => p.startsWith('/modele-local/'), rule: { name: 'model', max: 10, windowMs: MIN } },
   // « Santé de l'outil »: public status (monitors) and the hourly run.
   { test: (p) => p === '/api/sante', rule: { name: 'sante', max: 30, windowMs: MIN } },
+  // REST API (/api/v1/…): scripts and automation tools; each token also has its own limit (120/min, api.v1.$.ts).
+  { test: (p) => p.startsWith('/api/v1/'), rule: { name: 'api', max: 300, windowMs: MIN } },
   // MCP server: many users' AI clients can share an IP; each token also has its own limit (120/min, mcp.$.ts).
   { test: (p) => p.startsWith('/mcp/'), rule: { name: 'mcp', max: 600, windowMs: MIN } },
   { test: (p, m) => p.startsWith('/api/files/') && m === 'DELETE', rule: { name: 'delete', max: 60, windowMs: MIN } },

@@ -149,7 +149,7 @@ async function readCapped(res: IncomingMessage): Promise<Uint8Array | null> {
 // ones connected to, so a name that answers a public address to checkAddress and
 // a private one a moment later (DNS rebinding) is refused.
 type LookupCb = (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void
-function safeLookup(host: string, options: LookupOneOptions | LookupAllOptions, cb: LookupCb): void {
+export function safeLookup(host: string, options: LookupOneOptions | LookupAllOptions, cb: LookupCb): void {
   lookupCb(host, { ...options, all: true }, (err, list: LookupAddress[]) => {
     if (err) return cb(err, '')
     const localTest = process.env.NODE_ENV === 'development' && process.env.NEON_IMPORT_LOCAL === '1'

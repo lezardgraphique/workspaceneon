@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
-import { Check, Copy, Download, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, Copy, Download, Loader2, UploadCloud, X } from 'lucide-react'
 
 import { standaloneEmail, treeToHubSpot } from '@/lib/hubl'
 import { useEscape } from '@/hooks/use-escape'
 import type { ModuleTree } from '@/lib/types'
+import { integrationsOverview, notifyExport, publishToHubspot } from '@/server/integrations.functions'
 
 const slug = (s: string) =>
   s
@@ -13,8 +14,53 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'module'
 
-export function ExportDialog({ tree, name, onClose }: { tree: ModuleTree; name: string; onClose: () => void }) {
+export function ExportDialog({
+  tree,
+  name,
+  moduleId,
+  beforePublish,
+  onClose,
+}: {
+  tree: ModuleTree
+  name: string
+  /** For « Publier dans HubSpot » and the `module.exporte` webhooks. */
+  moduleId?: string
+  /** Saves pending edits: the server publishes the stored module. */
+  beforePublish?: () => Promise<void>
+  onClose: () => void
+}) {
   useEscape(onClose)
+  // HubSpot connected (Mon compte › Connexions)? Asked once, only online.
+  const [hubspot, setHubspot] = useState<{ folder: string } | null>(null)
+  const [publishing, setPublishing] = useState(false)
+  const [published, setPublished] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => {
+    if (!moduleId || (typeof navigator !== 'undefined' && !navigator.onLine)) return
+    integrationsOverview()
+      .then((o) => setHubspot(o.hubspot ? { folder: o.hubspot.folder } : null))
+      .catch(() => setHubspot(null))
+  }, [moduleId])
+  // One `module.exporte` notice per dialog (webhooks of the account), never blocking.
+  const told = useRef(false)
+  const tell = (how: 'zip' | 'fichier' | 'copie') => {
+    if (!moduleId || told.current) return
+    told.current = true
+    notifyExport({ data: { id: moduleId, how } }).catch(() => undefined)
+  }
+  const publish = async () => {
+    if (!moduleId) return
+    setPublishing(true)
+    setPublished(null)
+    try {
+      await beforePublish?.()
+      const r = await publishToHubspot({ data: { id: moduleId } })
+      setPublished({ ok: true, text: `Publié dans HubSpot : ${r.path}` })
+    } catch (e) {
+      setPublished({ ok: false, text: e instanceof Error && e.message ? e.message : 'Publication impossible pour le moment.' })
+    } finally {
+      setPublishing(false)
+    }
+  }
   const files = useMemo(
     () => ({ 'page.html': standaloneEmail(tree, name), ...treeToHubSpot(tree, name) }),
     [tree, name],
@@ -26,6 +72,7 @@ export function ExportDialog({ tree, name, onClose }: { tree: ModuleTree; name: 
 
   const copy = async () => {
     await navigator.clipboard.writeText(files[active])
+    tell('copie')
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
@@ -35,6 +82,7 @@ export function ExportDialog({ tree, name, onClose }: { tree: ModuleTree; name: 
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = file === 'page.html' ? `${slug(name)}.html` : file
+    tell('fichier')
     // Safari starts the download after the click returns: the link must be in
     // the page and its address still valid at that moment.
     document.body.appendChild(a)
@@ -92,7 +140,23 @@ export function ExportDialog({ tree, name, onClose }: { tree: ModuleTree; name: 
           >
             <Download className="size-3.5" /> Tout télécharger
           </button>
+          {hubspot && (
+            <button
+              type="button"
+              onClick={publish}
+              disabled={publishing}
+              title={`Envoie module.html, module.css, fields.json et meta.json dans le dossier « ${hubspot.folder} » du Design Manager`}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-cyan/60 px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan/10 disabled:opacity-60"
+            >
+              {publishing ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />} Publier dans HubSpot
+            </button>
+          )}
         </div>
+        {published && (
+          <p role={published.ok ? 'status' : 'alert'} className={`border-b border-line px-4 py-2 text-xs ${published.ok ? 'text-cyan' : 'text-pink'}`}>
+            {published.text}
+          </p>
+        )}
         <pre tabIndex={0} role="region" aria-label={`Contenu de ${active}`} className="min-h-0 flex-1 overflow-auto bg-void p-4 font-mono text-xs leading-relaxed text-[#d9d9ec]">{files[active]}</pre>
       </div>
     </div>

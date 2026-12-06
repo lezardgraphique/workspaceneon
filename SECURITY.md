@@ -17,6 +17,14 @@ Réglages Netlify à connaître (tableau de bord, *Identity*) : **Registration**
 - Tout ce qui est écrit passe par les mêmes contrôles que l'éditeur (validateur, `sanitizeTree`, tailles maximales) ; chaque requête est limitée au compte du jeton ; 120 appels par minute et par jeton.
 - Le jeton figurant dans l'adresse peut apparaître dans les journaux de Netlify (visibles par le seul propriétaire du site) : révoque-le et crée-en un autre au moindre doute.
 
+## Connexions sortantes (HubSpot, webhooks) et API REST
+
+- **Clés et secrets chiffrés** (AES-256-GCM, `src/server/secrets.server.ts`) : la clé d'application privée HubSpot et le secret de signature de chaque webhook. La clé maîtresse vient de `NEON_SECRET_KEY` (32 octets en base64, recommandé) ou, à défaut, est créée une fois et rangée dans Netlify Blobs, hors de la base : une copie de la base seule ne révèle aucune clé. Rien n'est jamais renvoyé au navigateur ; le secret d'un webhook n'est affiché qu'à sa création.
+- **HubSpot** : seul `api.hubapi.com` est appelé, avec la clé du propriétaire et seulement pour ses actions (publier, lister, lire un module). Le dossier de destination est filtré (pas de `..`). Déconnecter efface la clé.
+- **Webhooks** : https obligatoire, adresses publiques seulement, vérifiées aussi au moment de la connexion (pas de détournement par DNS), 5 s, aucune redirection suivie, 5 par compte, arrêt automatique après 20 échecs. Chaque envoi est signé (`X-Neon-Signature: sha256=HMAC(secret, horodatage + "." + corps)`, horodatage dans `X-Neon-Timestamp`) : le destinataire doit vérifier la signature et refuser un horodatage trop ancien. Le contenu se limite à l'identifiant, au nom et au lien du module.
+- **API REST** (`/api/v1/…`) : jeton personnel en en-tête `Authorization: Bearer` uniquement (jamais dans l'adresse, jamais le cookie de session, d'où l'exemption CSRF), mêmes contrôles que le serveur MCP (validateur, `sanitizeTree`, tailles), aucune suppression, 120 appels par minute et par jeton.
+- Pas de connecteur « n'importe quelle API » : chaque service ajouté l'est explicitement, avec ses propres garde-fous.
+
 ## Connexion et mots de passe
 
 - **Nouveaux mots de passe** (création de compte, invitation, réinitialisation) : 12 caractères minimum, 72 octets maximum (au-delà, le hachage bcrypt de Netlify Identity ignorerait la fin), pas trop répétitif, pas l'adresse e-mail, pas un mot de passe courant ; indicateur de solidité. Recommandations ANSSI et NIST SP 800-63B : la longueur compte, pas de règles de composition imposées.

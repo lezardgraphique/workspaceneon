@@ -29,6 +29,7 @@ import { Route as McpSplatRouteImport } from './routes/mcp.$'
 import { Route as ModeleLocalSplatRouteImport } from './routes/modele-local.$'
 import { Route as ApiFilesKeyRouteImport } from './routes/api.files_.$key'
 import { Route as ApiImagesKeyRouteImport } from './routes/api.images_.$key'
+import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -130,6 +131,11 @@ const ApiImagesKeyRoute = ApiImagesKeyRouteImport.update({
   path: '/api/images/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/modele-local/$': typeof ModeleLocalSplatRoute
   '/api/files/$key': typeof ApiFilesKeyRoute
   '/api/images/$key': typeof ApiImagesKeyRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/modele-local/$': typeof ModeleLocalSplatRoute
   '/api/files/$key': typeof ApiFilesKeyRoute
   '/api/images/$key': typeof ApiImagesKeyRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/modele-local/$': typeof ModeleLocalSplatRoute
   '/api/files_/$key': typeof ApiFilesKeyRoute
   '/api/images_/$key': typeof ApiImagesKeyRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
     | '/modele-local/$'
     | '/api/files/$key'
     | '/api/images/$key'
+    | '/api/v1/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/modele-local/$'
     | '/api/files/$key'
     | '/api/images/$key'
+    | '/api/v1/$'
   id:
     | '__root__'
     | '/'
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/modele-local/$'
     | '/api/files_/$key'
     | '/api/images_/$key'
+    | '/api/v1/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -288,6 +300,7 @@ export interface RootRouteChildren {
   ModeleLocalSplatRoute: typeof ModeleLocalSplatRoute
   ApiFilesKeyRoute: typeof ApiFilesKeyRoute
   ApiImagesKeyRoute: typeof ApiImagesKeyRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -432,6 +445,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImagesKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -456,6 +476,7 @@ const rootRouteChildren: RootRouteChildren = {
   ModeleLocalSplatRoute: ModeleLocalSplatRoute,
   ApiFilesKeyRoute: ApiFilesKeyRoute,
   ApiImagesKeyRoute: ApiImagesKeyRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

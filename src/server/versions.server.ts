@@ -16,14 +16,14 @@ export type VersionReason = 'auto' | 'avant-restauration' | 'suppression' | 'ia'
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-/** Copies `row` (the state about to be replaced) when it is worth it. */
+/** Copies `row` (the state about to be replaced) when it is worth it; true when a copy was made. */
 export async function snapshot(
   row: typeof modules.$inferSelect,
   reason: VersionReason,
   next?: { name: string; tree: unknown },
-): Promise<void> {
-  if (!row.userId) return
-  if (next && next.name === row.name && same(next.tree, row.tree)) return
+): Promise<boolean> {
+  if (!row.userId) return false
+  if (next && next.name === row.name && same(next.tree, row.tree)) return false
   try {
     const [last] = await db
       .select({ createdAt: moduleVersions.createdAt, name: moduleVersions.name, tree: moduleVersions.tree })
@@ -31,12 +31,14 @@ export async function snapshot(
       .where(and(eq(moduleVersions.userId, row.userId), eq(moduleVersions.moduleId, row.id)))
       .orderBy(desc(moduleVersions.createdAt))
       .limit(1)
-    if (last && last.name === row.name && same(last.tree, row.tree)) return
-    if (reason === 'auto' && last && Date.now() - last.createdAt.getTime() < EVERY_MS) return
+    if (last && last.name === row.name && same(last.tree, row.tree)) return false
+    if (reason === 'auto' && last && Date.now() - last.createdAt.getTime() < EVERY_MS) return false
     await db.insert(moduleVersions).values({ moduleId: row.id, userId: row.userId, name: row.name, tree: row.tree, reason })
     await prune(row.userId, row.id)
+    return true
   } catch {
     // The save itself goes on.
+    return false
   }
 }
 

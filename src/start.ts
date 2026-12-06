@@ -155,10 +155,11 @@ export const startInstance = createStart(() => ({
     // page on another domain can't make a visitor's browser edit or delete.
     // The MCP server (/mcp/…) is called by AI services from their own servers,
     // with no Origin: it only accepts a personal token, never the session
-    // cookie, so a forged cross-site request has nothing to ride on.
+    // cookie, so a forged cross-site request has nothing to ride on. Same for
+    // the REST API (/api/v1/…, Bearer token only).
     createCsrfMiddleware({
       filter: ({ request }) =>
-        !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) && !new URL(request.url).pathname.startsWith('/mcp/'),
+        !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) && !/^\/(mcp|api\/v1)\//.test(new URL(request.url).pathname),
     }),
     securityHeaders,
   ],

@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db } from '../../db/index.js'
-import { apiTokens, customBlocks, legacyClaim, moduleVersions, modules, userSettings } from '../../db/schema.js'
+import { apiTokens, customBlocks, integrations, legacyClaim, moduleVersions, modules, userSettings, webhooks } from '../../db/schema.js'
 import { legacyOwner, requireUser } from '@/server/auth.server'
 import { isSecurityAdmin } from '@/server/firewall.server'
 import { ownerTag, tagOf, usageKey } from '@/server/file-owner'
@@ -46,6 +46,8 @@ export const deleteAccount = createServerFn({ method: 'POST' })
     await db.delete(customBlocks).where(eq(customBlocks.userId, user.id))
     await db.delete(userSettings).where(eq(userSettings.userId, user.id))
     await db.delete(apiTokens).where(eq(apiTokens.userId, user.id))
+    await db.delete(integrations).where(eq(integrations.userId, user.id))
+    await db.delete(webhooks).where(eq(webhooks.userId, user.id))
     await db.delete(legacyClaim).where(eq(legacyClaim.userId, user.id))
 
     // Last, the sign-in itself (Netlify Identity, operator token of the function).

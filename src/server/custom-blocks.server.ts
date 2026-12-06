@@ -41,10 +41,12 @@ export async function storeCustomBlock(
       .set({ section, signature: sig, description: data.description || sameName.description })
       .where(and(eq(customBlocks.id, sameName.id), eq(customBlocks.userId, userId)))
       .returning()
+    await blockHook(userId, toBlock(row), 'updated')
     return { status: 'updated', block: toBlock(row) }
   }
   try {
     const [row] = await db.insert(customBlocks).values({ userId, name: data.name, slug, description: data.description, signature: sig, section }).returning()
+    await blockHook(userId, toBlock(row), 'created')
     return { status: 'created', block: toBlock(row) }
   } catch {
     // Lost a race with a concurrent save of the same block.
@@ -53,4 +55,10 @@ export async function storeCustomBlock(
     if (!row) throw new Error('Enregistrement du bloc impossible')
     return { status: 'exists', block: toBlock(row) }
   }
+}
+
+// Outgoing webhooks of the account (webhooks.server.ts): `bloc.enregistre`.
+async function blockHook(userId: string, block: CustomBlock, statut: 'created' | 'updated') {
+  const { emit } = await import('@/server/webhooks.server')
+  await emit(userId, 'bloc.enregistre', { bloc: { id: block.id, nom: block.name }, statut: statut === 'created' ? 'cree' : 'mis_a_jour' })
 }

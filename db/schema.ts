@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
 // One row per email module. `tree` holds the full section/block structure
 // (see src/lib/types.ts — ModuleTree); HuBL is always regenerated from it.
@@ -141,4 +141,47 @@ export const moduleVersions = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('module_versions_owner_idx').on(t.userId, t.moduleId, t.createdAt)],
+)
+
+// ---------------------------------------------------------------------------
+// Connections to other services (src/server/integrations.functions.ts)
+// ---------------------------------------------------------------------------
+
+// A service connected by its owner with a key of their own (kind: hubspot).
+// `secret` is encrypted (AES-256-GCM, src/server/secrets.server.ts) and never
+// leaves the server; `account` is what identifies the other side (portal id).
+export const integrations = pgTable(
+  'integrations',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text('user_id').notNull(),
+    kind: text().notNull(),
+    account: text().notNull().default(''),
+    secret: text().notNull(),
+    // { folder } for hubspot: where modules are published / read.
+    settings: jsonb().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  },
+  (t) => [unique('integrations_user_kind_unique').on(t.userId, t.kind)],
+)
+
+// Outgoing webhooks: an address of the owner's called (POST, signed HMAC-SHA256)
+// when one of `events` happens. The signing secret is encrypted like the keys.
+export const webhooks = pgTable(
+  'webhooks',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text('user_id').notNull(),
+    url: text().notNull(),
+    events: jsonb().notNull().default([]),
+    secret: text().notNull(),
+    active: boolean().notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastAt: timestamp('last_at', { withTimezone: true }),
+    lastStatus: integer('last_status'),
+    // Consecutive failures: switched off after 20.
+    failures: integer().notNull().default(0),
+  },
+  (t) => [index('webhooks_user_idx').on(t.userId)],
 )

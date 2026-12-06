@@ -8,7 +8,7 @@ import { getStore } from '@netlify/blobs'
 import { desc, gte, sql } from 'drizzle-orm'
 
 import { db } from '../../db/index.js'
-import { modules, securityEvents } from '../../db/schema.js'
+import { integrations, modules, securityEvents, webhooks } from '../../db/schema.js'
 import { prepareDom, withDom } from '@/server/mcp/engine.server'
 import { engineOn, sampleImportProblems } from '@/lib/self-test'
 import { fieldProblems, nestedFieldsProblems, sanitizerProblems } from '@/lib/health-checks'
@@ -142,6 +142,24 @@ export async function runHealth(source: HealthReport['source'], origin?: string)
       broken && `${broken} illisible${broken > 1 ? 's' : ''}`,
     ].filter(Boolean)
     return { status: broken || incoherent ? 'fail' : fixable || reimport ? 'warn' : 'ok', detail: parts.join(' ; ') }
+  })
+
+  // ---- Connections: webhooks that stopped answering, HubSpot keys stored.
+  await check(checks, 'Service', 'Connexions (webhooks, HubSpot)', async () => {
+    const [[hooks], [hubs]] = await Promise.all([
+      db
+        .select({
+          n: sql<number>`count(*)::int`,
+          off: sql<number>`count(*) filter (where not ${webhooks.active} and ${webhooks.failures} >= 20)::int`,
+          failing: sql<number>`count(*) filter (where ${webhooks.active} and ${webhooks.failures} >= 3)::int`,
+        })
+        .from(webhooks),
+      db.select({ n: sql<number>`count(*)::int` }).from(integrations),
+    ])
+    const parts = [`${hooks.n} webhook${hooks.n > 1 ? 's' : ''}, ${hubs.n} connexion${hubs.n > 1 ? 's' : ''} HubSpot`]
+    if (hooks.failing) parts.push(`${hooks.failing} webhook${hooks.failing > 1 ? 's' : ''} en échec répété`)
+    if (hooks.off) parts.push(`${hooks.off} arrêté${hooks.off > 1 ? 's' : ''} après 20 échecs`)
+    return { status: hooks.failing || hooks.off ? 'warn' : 'ok', detail: parts.join(' ; ') }
   })
 
   // ---- Security: live headers of the site, attacks of the last hour.

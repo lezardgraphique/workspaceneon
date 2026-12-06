@@ -1052,7 +1052,7 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
           onImport={importWithImages}
         />
       )}
-      {exporting && <ExportDialog tree={tree} name={name.trim() || 'Sans titre'} onClose={() => setExporting(false)} />}
+      {exporting && <ExportDialog tree={tree} name={name.trim() || 'Sans titre'} moduleId={initial.id} beforePublish={() => flush()} onClose={() => setExporting(false)} />}
     </div>
   )
 }

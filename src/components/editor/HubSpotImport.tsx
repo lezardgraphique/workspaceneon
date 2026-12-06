@@ -4,6 +4,8 @@ import { AlertTriangle, Braces, Check, Eye, FileUp, Wrench, X } from 'lucide-rea
 
 import { EmailFrame } from '@/components/EmailFrame'
 import { ImportImages } from '@/components/editor/ImportImages'
+import { FromHubSpot } from '@/components/editor/FromHubSpot'
+import type { HubSpotFiles } from '@/components/editor/FromHubSpot'
 import { previewEmail } from '@/lib/hubl'
 import { countLogic } from '@/lib/logic'
 
@@ -198,6 +200,20 @@ export function HubSpotImport({ tree, onImport, onClose }: { tree: ModuleTree; o
     setJsText(js)
   }
 
+  // A module read from the HubSpot Design Manager: its files replace the zones.
+  const fromHubSpot = (f: HubSpotFiles) => {
+    setCodeText([f['module.html'] ?? '', f['module.css']?.trim() ?? ''].filter(Boolean).join('\n\n'))
+    setFieldsText(f['fields.json'] ?? '')
+    setJsText(f['module.js'] ?? '')
+    let m: unknown = null
+    try {
+      m = f['meta.json'] ? JSON.parse(f['meta.json']) : null
+    } catch {
+      m = null
+    }
+    setMeta(m && typeof m === 'object' && !Array.isArray(m) ? (m as { [key: string]: Json }) : null)
+  }
+
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Importer un module" className="fixed inset-0 z-50 flex items-end justify-center bg-void/80 backdrop-blur-sm sm:items-center sm:p-4">
@@ -225,6 +241,7 @@ export function HubSpotImport({ tree, onImport, onClose }: { tree: ModuleTree; o
               <FileUp className="size-4" /> Choisir les fichiers (module.html, module.css, fields.json, module.js…) : chacun va dans la bonne zone
               <input type="file" multiple accept=".html,.htm,.hbs,.handlebars,.liquid,.mjml,.json,.css,.js,.mjs,text/html,application/json,text/css,text/javascript" className="sr-only" onChange={(e) => void load(e.target.files)} />
             </label>
+            <FromHubSpot onFiles={fromHubSpot} />
             <label className="block">
               <span className={caption}>1 · Code du module (HTML et CSS)</span>
               <textarea

@@ -15,11 +15,14 @@ import { countBlocks } from '@/lib/tree'
 import type { ModuleTree, Section } from '@/lib/types'
 import { fetchable, findImageUrls, swapUrls, textsOf } from '@/lib/import-images'
 import { importImages } from '@/server/import-images.server'
+import { emit, moduleRef } from '@/server/webhooks.server'
 
 export interface ToolContext {
   userId: string
   /** https://host of the app, for links back to the editor. */
   origin: string
+  /** Who calls (webhook payloads): the MCP server or the REST API. */
+  source?: 'mcp' | 'api'
 }
 
 export interface ToolResult {
@@ -171,6 +174,7 @@ export const TOOLS: Tool[] = [
       if (JSON.stringify(parsed.tree).length > TOO_BIG) return fail('Module trop volumineux.')
       const homed = await homeImages(parsed.tree, ctx)
       const [row] = await db.insert(modules).values({ userId: ctx.userId, name: moduleName, tree: homed.tree }).returning()
+      await emit(ctx.userId, 'module.cree', { ...moduleRef(ctx.origin, row), source: ctx.source ?? 'mcp' })
       return ok(`Module « ${row.name} » créé. ${parsed.summary}${homed.note}`, {
         id: row.id,
         nom: row.name,
@@ -219,6 +223,7 @@ export const TOOLS: Tool[] = [
         .set({ name: newName, tree, updatedAt: new Date() })
         .where(and(eq(modules.id, row.id), eq(modules.userId, ctx.userId)))
         .returning()
+      await emit(ctx.userId, 'module.modifie', { ...moduleRef(ctx.origin, saved), source: ctx.source ?? 'mcp' })
       return ok(`Module « ${saved.name} » mis à jour. ${summary}`.trim(), { id: saved.id, nom: saved.name, lien: editorUrl(ctx, saved.id), avertissements: warnings })
     },
   },
@@ -231,6 +236,7 @@ export const TOOLS: Tool[] = [
     run: async (args, ctx) => {
       const row = await ownModule(ctx.userId, id(args))
       const files = exportOf(row.tree as ModuleTree, row.name)
+      await emit(ctx.userId, 'module.exporte', { ...moduleRef(ctx.origin, row), maniere: ctx.source ?? 'mcp' })
       return ok(`Export de « ${row.name} » (4 fichiers).`, { fichiers: { ...files } })
     },
   },

@@ -11,6 +11,7 @@ import { DeleteAccount } from '@/components/DeleteAccount'
 import { LegalLink } from '@/components/LegalLink'
 import { SiteSecurity } from '@/components/SiteSecurity'
 import { HealthPanel } from '@/components/HealthPanel'
+import { Integrations } from '@/components/Integrations'
 import { MIN_PASSWORD, checkPassword } from '@/lib/password'
 import { createToken, listTokens, revokeToken } from '@/server/api-tokens.functions'
 import type { TokenInfo } from '@/server/api-tokens.functions'
@@ -114,6 +115,7 @@ function Compte() {
         <BrandPanel />
         <MemoriesPanel />
         <McpTokens />
+        <Integrations />
         <DeleteAccount />
       </main>
       <HealthPanel />
@@ -182,11 +184,11 @@ function McpTokens() {
   return (
     <section aria-labelledby="mcp-titre" className="mt-6 space-y-4 rounded-xl border border-line bg-panel/80 p-6">
       <h2 id="mcp-titre" className="flex items-center gap-2 font-display text-lg font-semibold">
-        <Bot className="size-5 text-cyan" /> Connexion IA (MCP)
+        <Bot className="size-5 text-cyan" /> Connexion IA (MCP) et API
       </h2>
       <p className="text-sm text-mute">
-        Branche Neon Sandbox Pro à Claude (ou à une autre IA compatible MCP) : elle pourra lister, lire, créer et modifier tes modules
-        et tes blocs, les exporter et tester leur rendu. Elle ne peut rien supprimer.
+        Branche Neon Sandbox Pro à Claude (ou à une autre IA compatible MCP), à tes scripts ou à un outil d’automatisation : ils
+        pourront lister, lire, créer et modifier tes modules et tes blocs, les exporter et tester leur rendu. Rien ne peut être supprimé.
       </p>
 
       <form onSubmit={create} className="flex gap-2">
@@ -225,6 +227,11 @@ function McpTokens() {
               {copied === 'token' ? 'copié' : 'à copier'}
             </button>
             .
+          </p>
+          <p className="text-xs text-mute">
+            API REST, avec le même jeton en en-tête (jamais dans l’adresse) :{' '}
+            <code className="break-all text-white">curl -H &quot;Authorization: Bearer {fresh.token.slice(0, 10)}…&quot; {fresh.url.replace(/\/mcp\/.*$/, '/api/v1/modules')}</code>. La liste des
+            routes est sur <code className="text-white">/api/v1</code>.
           </p>
         </div>
       )}

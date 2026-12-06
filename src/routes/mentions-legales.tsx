@@ -8,7 +8,8 @@ import { KOFI_URL } from '@/lib/links'
 // Public page (no account needed): legal notice (LCEN art. 6 III) and the
 // privacy policy (RGPD art. 13). Keep it in step with what the code really
 // sends where: Netlify (hosting, accounts, data), Google Gemini and Anthropic Claude through the
-// Netlify AI Gateway (Maily), Have I Been Pwned (5 hash characters),
+// Netlify AI Gateway (Maily), HubSpot and webhook addresses (only when the user connects them),
+// Have I Been Pwned (5 hash characters),
 // the security journal (30 days).
 export const Route = createFileRoute('/mentions-legales')({
   head: () => ({
@@ -94,6 +95,12 @@ function MentionsLegales() {
               Netlify ne conserve ni tes messages ni les réponses. Rien n'est envoyé si tu ne la sollicites pas. Hors ligne, ses réponses sont préparées sur ton appareil et rien n'est envoyé.
             </li>
             <li>
+              <strong className="text-white">Connexions que tu choisis</strong> : si tu connectes HubSpot (Mon compte › Connexions), ta clé d'application privée est conservée
+              chiffrée et ne sert qu'aux actions que tu lances : publier un module dans ton Design Manager (ses fichiers sont envoyés à HubSpot) ou y lire un module à importer. Si tu
+              ajoutes un webhook, le nom, l'identifiant et le lien du module concerné sont envoyés à l'adresse que tu as donnée, à chaque événement choisi. Rien de tout cela sans
+              action de ta part ; tout est effacé quand tu déconnectes HubSpot, supprimes le webhook ou ton compte.
+            </li>
+            <li>
               <strong className="text-white">Vérification des mots de passe</strong> : à la création d'un mot de passe, seuls les 5 premiers caractères de son empreinte SHA-1 sont envoyés à
               Have I Been Pwned (méthode k-anonymat) : ni le mot de passe ni ton e-mail ne quittent le site.
             </li>
@@ -114,7 +121,7 @@ function MentionsLegales() {
 
         <Section id="destinataires" title="Destinataires et transferts">
           <p>
-            Les seuls destinataires sont les prestataires techniques cités : Netlify (hébergement, comptes, AI Gateway), Google (Gemini) et Anthropic (Claude), pour les réponses de Maily. Ils sont établis aux
+            Les seuls destinataires sont les prestataires techniques cités : Netlify (hébergement, comptes, AI Gateway), Google (Gemini) et Anthropic (Claude), pour les réponses de Maily, et, seulement si tu les connectes toi-même, HubSpot et les adresses de tes webhooks. Ils sont établis aux
             États-Unis ; les transferts reposent sur le cadre de protection des données UE–États-Unis (Data Privacy Framework) et les clauses contractuelles types de la Commission
             européenne. Tes données ne sont ni vendues ni utilisées à des fins publicitaires.
           </p>
