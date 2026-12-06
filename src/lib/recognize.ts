@@ -1,6 +1,6 @@
 import { codeToTree, syncExtraFields } from '@/lib/hubl'
 import { isLogicBlock } from '@/lib/hubl-render'
-import { withLegacySpecs } from '@/lib/hubl-legacy'
+import { readsModule, withLegacySpecs } from '@/lib/hubl-legacy'
 import { validateSyntax } from '@/lib/validator'
 import { cleanSource, keepTemplateWhole } from '@/lib/import-repair'
 import { parseLenient } from '@/lib/json-repair'
@@ -115,7 +115,7 @@ function kindOf(code: string, input = code): string {
   if (/data-neon=["']section/.test(code)) return 'un module Neon Sandbox'
   const platform = platformOf(input)
   if (platform) return `${platform} (converti en HuBL)`
-  if (/\{\{\s*module\.|\{%\s*(module|widget)/.test(code)) return 'un module HuBL avec des champs {{ module.… }}'
+  if (readsModule(code) || /\{%\s*(module|widget)/.test(code)) return 'un module HuBL avec des champs {{ module.… }}'
   const hubl = /\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}/.test(code)
   const email = /<table\b/i.test(code) && /role=["']presentation|cellpadding|bgcolor|<!--\[if mso/i.test(code)
   const base = email ? 'du HTML email (mise en page en tableaux)' : /<style\b/i.test(code) ? 'du HTML/CSS classique' : 'du HTML'

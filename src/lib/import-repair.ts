@@ -18,7 +18,7 @@ import { fixCode, validateSyntax } from './validator'
 import { collectFields } from './fields'
 import { doctorTemplate, isNeonExport } from './template-doctor'
 import { formatCss, formatTemplate } from './code-format'
-import { legacySpecs } from './hubl-legacy'
+import { legacySpecs, normalizeHubl, readsModule } from './hubl-legacy'
 import { uid } from './types'
 import type { ModuleTree } from './types'
 
@@ -125,6 +125,24 @@ export function cleanSource(input: string): { code: string; repairs: string[]; s
   if (fence) {
     code = fence[1]
     repairs.push('balises Markdown ``` retirées')
+  } else {
+    // Code copied with the chat answer around it (« Voici ton module : ```html … ``` Merci »):
+    // only the fenced code counts, CSS blocks become its styles, JSON blocks are left out.
+    const blocks = [...code.matchAll(/```([\w-]*)[^\n]*\n([\s\S]*?)\n?```/g)]
+    const around = code.replace(/```[\s\S]*?```/g, '')
+    const markup = blocks.filter((b) => !/^(json|s?css|less)$/i.test(b[1]) && /<[a-z!][\w:-]*[\s>/]|\{[%{]/i.test(b[2]))
+    if (markup.length && !/<[a-z][\w:-]*[\s>/]/i.test(around) && !/\{[%{]/.test(around)) {
+      const css = blocks.filter((b) => /^(s?css|less)$/i.test(b[1]) && b[2].trim())
+      code = [...css.map((b) => `<style>\n${b[2].trim()}\n</style>`), ...markup.map((b) => b[2])].join('\n')
+      repairs.push(around.trim() ? 'code extrait des blocs ``` (texte autour ignoré)' : 'balises Markdown ``` retirées')
+    } else {
+      // A fence left open (the copy stopped before the closing ```).
+      const open = /^\s*```[\w-]*[^\n]*\n([\s\S]*?)\s*(?:```\s*)?$/.exec(code)
+      if (open && !/```/.test(open[1]) && /<[a-z!]|\{[%{]/i.test(open[1])) {
+        code = open[1]
+        repairs.push('balises Markdown ``` retirées')
+      }
+    }
   }
 
   // The code as a JSON string ("<table…\n…"), e.g. copied from an API answer.
@@ -487,7 +505,7 @@ export function prepareImport(input: ImportInput, current: ModuleTree): Prepared
   let html = input.html.trim() ? input.html : (foreign?.html ?? '')
   let css = input.css?.trim() ? input.css : (foreign?.css ?? '')
   // Files exported by an older version of this tool: back to the module's own code.
-  if (isNeonExport(html) && /\b(module|widget)\./.test(html)) {
+  if (isNeonExport(html) && readsModule(html)) {
     const d = doctorTemplate({ source: html, css, js: input.js })
     // Repaired code is no longer the original: written cleanly laid out.
     html = formatTemplate(d.source)
@@ -536,7 +554,7 @@ export function prepareImport(input: ImportInput, current: ModuleTree): Prepared
   const moduleCss = head && source.startsWith(head) ? css : undefined
   // A HubSpot module as downloaded (its fields.json, or code reading module.x
   // before any conversion; {% module %} tags of a template are converted, not kept).
-  const hubspot = !clean.specs.length && (!!fj?.length || /\b(module|widget)\./.test(html))
+  const hubspot = !clean.specs.length && (!!fj?.length || readsModule(html))
   const whole = fromFields || input.split ? null : keepTemplateWhole(source, tree, specs, moduleCss, hubspot)
   if (whole) {
     ;({ tree, applied } = applyValues(whole.tree, foreign?.values ?? null))
@@ -568,7 +586,7 @@ export function keepTemplateWhole(source: string, tree: ModuleTree, specs?: Fiel
   const body = moduleCss != null ? source.slice(`<style>\n${moduleCss}\n</style>\n`.length) : source
   // Without a fields.json, what the blocks recognised (a text block = rich
   // text, a button = text + link…) still types the fields of the whole module.
-  const fromBlocks = blockSpecs(tree).filter((b) => !(specs ?? []).some((s) => s.name === b.name))
+  const fromBlocks = blockSpecs(tree, source).filter((b) => !(specs ?? []).some((s) => s.name === b.name))
   const learnt = [...(specs ?? []), ...fromBlocks]
   const kept = syncExtraFields({ ...tree, fields: undefined, sections: [wholeSection(body, moduleCss)] }, learnt.length ? learnt : undefined, source)
   // Those learnt types are guesses: the export writes them like any guessed field.
@@ -604,7 +622,7 @@ export function lossyCut(source: string, tree: ModuleTree, hubspot?: boolean): s
   // A HubSpot module (given with its fields.json, or reading module.x) comes
   // back out of the export as it came in: blocks would rewrite its markup.
   // (Old template tags, {% text "x" %}…, are converted instead: the preview can't show them.)
-  if ((hubspot ?? /\b(module|widget)\./.test(code)) && !legacySpecs(code).length && !/\{%-?\s*widget_block\b/.test(code)) return 'module HubSpot'
+  if ((hubspot ?? readsModule(code)) && !legacySpecs(code).length && !/\{%-?\s*widget_block\b/.test(code)) return 'module HubSpot'
   return null
 }
 
@@ -694,15 +712,26 @@ function renderedSize(html: string): { imgs: number; text: number; junk: number 
 }
 
 // Fields of the blocks bound to `{{ module.x }}` (types the analyzer alone can't tell).
-function blockSpecs(tree: ModuleTree): FieldSpec[] {
+function blockSpecs(tree: ModuleTree, source: string): FieldSpec[] {
   const out: FieldSpec[] = []
+  const code = normalizeHubl(source)
+  // How the template reads a button's link: a link field (.url.href), a URL field
+  // (.href) or a plain address ({{ module.x }}, a text in HubSpot).
+  const linkType = (name: string) => {
+    const at = `\\b(?:module|widget)\\.${name}`
+    if (new RegExp(`${at}\\.url\\b`).test(code)) return 'link'
+    if (new RegExp(`${at}\\.href\\b`).test(code)) return 'url'
+    return null
+  }
   for (const f of collectFields(tree)) {
     const b = f.block
     const d = b.field
     if (!d) continue
     if (b.type === 'button') {
       if (d.textName) out.push({ name: d.textName, label: d.label ?? f.label, type: 'text', default: b.label })
-      if (d.linkName) out.push({ name: d.linkName, label: `${d.label ?? f.label} (lien)`, type: 'link', default: { url: { content_id: null, type: 'EXTERNAL', href: b.href }, open_in_new_tab: false, no_follow: false } })
+      const lt = d.linkName ? linkType(d.linkName) : null
+      if (d.linkName && lt === 'link') out.push({ name: d.linkName, label: `${d.label ?? f.label} (lien)`, type: 'link', default: { url: { content_id: null, type: 'EXTERNAL', href: b.href }, open_in_new_tab: false, no_follow: false } })
+      if (d.linkName && lt === 'url') out.push({ name: d.linkName, label: `${d.label ?? f.label} (lien)`, type: 'url', default: { content_id: null, type: 'EXTERNAL', href: b.href } })
       continue
     }
     const exact = d.specs?.[f.name]

@@ -132,6 +132,8 @@ class Analyzer {
       if (!path.length) continue
       const filters = [...m[3].matchAll(/\|\s*([A-Za-z_]\w*)/g)].map((f) => f[1])
       const n = this.at(path)!
+      // Arithmetic on it ({{ module.price * 1.2 }}, {{ 100 - module.x }}): a number.
+      if (!m[3].trim() && (/^\s*(?:[*/%]|[-+]\s*[\d(])/.test(plain.slice(end)) || /(?:[*/%]|\d\s*[-+])\s*$/.test(plain.slice(0, m.index ?? 0)))) n.funcs.add('math')
       filters.forEach((f) => n.filters.add(f))
       // |default("h2"): the value the field starts with.
       const fb = /\|\s*default\s*\(\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?)/.exec(text.slice(end, end + m[3].length + 40))
@@ -159,9 +161,11 @@ class Analyzer {
       const segs = m[2].split('.')
       const base = this.resolve(segs[0])
       if (base && FUNC_TYPES[m[1]]) this.at([...base, ...segs.slice(1)])?.funcs.add(m[1])
+      // range(module.count): a number (not range(module.items|length)).
+      if (base && m[1] === 'range' && /^\s*[),]/.test(plain.slice((m.index ?? 0) + m[0].length))) this.at([...base, ...segs.slice(1)])?.funcs.add('range')
     }
     // Comparisons with literals: x == 'a', 'a' == x, x is equalto 'a', x in ['a', 'b'].
-    const cmp = /([A-Za-z_][\w.]*)\s*(?:==|!=|is\s+(?:not\s+)?(?:equalto|sameas))\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*==\s*([A-Za-z_][\w.]*)|([A-Za-z_][\w.]*)\s+(?:not\s+)?in\s*\[([^\]]*)\]/g
+    const cmp = /([A-Za-z_][\w.]*)(?:\s*\|\s*[A-Za-z_]\w*(?:\([^)]*\))?)*\s*(?:==|!=|is\s+(?:not\s+)?(?:equalto|sameas))\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*==\s*([A-Za-z_][\w.]*)(?:\s*\|\s*[A-Za-z_]\w*(?:\([^)]*\))?)*|([A-Za-z_][\w.]*)(?:\s*\|\s*[A-Za-z_]\w*(?:\([^)]*\))?)*\s+(?:not\s+)?in\s*\[([^\]]*)\]/g
     for (const m of text.matchAll(cmp)) {
       const ref = m[1] ?? m[4] ?? m[5]
       const segs = ref.split('.')
@@ -296,6 +300,11 @@ export const KIND_OF: Record<string, ExtraFieldType> = {
 }
 
 const named = (name: string, re: RegExp) => re.test(name)
+const UNIT_AFTER = /^(?:px|em|rem|pt|ms|vh|vw|deg)\b|^%|^s\b/
+const SIZE_ATTR = /\s(?:width|height|border|cellpadding|cellspacing|colspan|rowspan|tabindex)\s*=\s*["']?$/i
+const INLINE_TAGS = new Set(['p', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'li', 'strong', 'b', 'em', 'i', 'small', 'label', 'button', 'figcaption', 'caption', 'th', 'title', 'option', 'sup', 'sub', 'u'])
+// The element the text before a {{ }} is in (its nearest opening tag, text between allowed).
+const openTag = (ctx: string) => /<([a-z][a-z0-9]*)\b[^<>]*>[^<>]*$/i.exec(ctx)?.[1]?.toLowerCase()
 const BOX_TAGS = new Set(['div', 'td', 'section', 'article', 'aside', 'main'])
 const BOOL_NAME = /^(autoplay|auto_?play|loop|muted|controls|autostart|show|hide|enable|disable|sticky|rounded|dark|light|is|has|afficher|masquer|activer|desactiver|with)(_\w+)?$|_(enabled|visible|actif|active)$/i
 const NUMBER_NAME = /^(count|delay|speed|interval|timeout|limit|offset|max|min|step|rating|stars|etoiles|delai|vitesse|duree_ms)(_\w+)?$|_(ms|px|count|delay|speed)$/i
@@ -312,6 +321,7 @@ function hubspotType(name: string, n: UseNode): string {
   }
   for (const t of n.tags) if (TAG_TYPES[t] && t !== 'inline_text' && t !== 'inline_rich_text') return TAG_TYPES[t]
   for (const f of n.funcs) if (FUNC_TYPES[f]) return FUNC_TYPES[f]
+  if ((n.funcs.has('range') || n.funcs.has('math')) && !n.kids.size) return 'number'
   if (k.size) {
     if (any(k, ['background_position', 'background_size']) || (k.has('src') && k.has('css'))) return 'backgroundimage'
     if (any(k, ['override_inherited_src', 'suppress_company_name'])) return 'logo'
@@ -359,12 +369,18 @@ function hubspotType(name: string, n: UseNode): string {
   if (n.filters.has('unixtimestamp') || n.filters.has('format_datetime') || n.filters.has('format_time')) return 'datetime'
   if (f.some((x) => DATE_FILTERS.has(x))) return 'date'
   if (!n.out && n.cond) return 'boolean'
-  if (f.some((x) => NUMBER_FILTERS.has(x)) || /^(nombre|count|qty|quantite|prix|price|montant|amount|number|note|rating)\b|_(count|price|prix|nombre|montant|note)$/.test(name)) return 'number'
+  if (f.some((x) => NUMBER_FILTERS.has(x)) || /^(nombre|count|qty|quantite|prix|price|montant|amount|number|rating)\b|_(count|price|prix|nombre|montant|note)$/.test(name)) return 'number'
   // A plain value in src="…" / background="…" is a file (an image URL).
   if (n.ctx.some((c) => /(src|background)\s*=\s*["']?$|url\(\s*['"]?$/i.test(c))) return 'file'
   // A document to download: a plain value in href="…" named like a file.
   if (n.ctx.some((c) => /href\s*=\s*["']?$/i.test(c)) && /(fichier|file|pdf|brochure|document|doc\b|telecharg|download|piece|plaquette|catalogue_pdf)/i.test(name)) return 'file'
-  if (f.some((x) => RICH_FILTERS.has(x)) || /(rich|body|corps|contenu|content|description|paragraph|paragraphe|html|intro)/i.test(name)) return 'richtext'
+  // Printed next to a unit (font-size:{{ x }}px) or in a size attribute (width="{{ x }}"): a number.
+  if (n.after.length && n.after.length === n.out && n.after.every((a, i) => UNIT_AFTER.test(a) || (SIZE_ATTR.test(n.ctx[i] ?? '') && /^\s*["']?(?:[\s>/]|$)/.test(a)))) return 'number'
+  if (f.some((x) => RICH_FILTERS.has(x))) return 'richtext'
+  // Inside a paragraph, a heading, a link…: a plain text, whatever its name
+  // (a rich text there would put paragraphs inside the paragraph).
+  if (n.ctx.length && n.ctx.length === n.out && n.ctx.every((c) => INLINE_TAGS.has(openTag(c) ?? ''))) return 'text'
+  if (/(rich|body|corps|contenu|content|description|paragraph|paragraphe|html|intro)/i.test(name)) return 'richtext'
   // Printed alone in a box (<div>, <td>…): rich text, which brings its own
   // paragraphs; inside a paragraph, a heading, a link…: plain text.
   const boxes = n.ctx.map((c, i) => (/^\s*<\//.test(n.after[i] ?? '') ? /<([a-z][a-z0-9]*)\b[^<>]*>\s*$/i.exec(c)?.[1]?.toLowerCase() : 'shared'))
@@ -580,17 +596,18 @@ CHOICES.push(
 const choiceOf = (n: UseNode) => CHOICES.find((c) => n.ctx.some((x) => c.re.test(x)))
 
 // Types the code alone can't settle: the guess, then what else it may well be.
-function doubtOf(n: UseNode, hs: string): ExtraFieldType[] | undefined {
+const TEXT_KEEPING = new Set(['default', 'd', 'trim', 'escape', 'e', 'escape_html', 'upper', 'lower', 'title', 'capitalize', 'truncate'])
+function doubtOf(n: UseNode, hs: string, name = ''): ExtraFieldType[] | undefined {
   if (n.tags.size || n.funcs.size || n.kids.size) return undefined
   const f = [...n.filters]
   const opener = (i: number) => /<([a-z][a-z0-9]*)\b[^<>]*>\s*$/i.exec(n.ctx[i] ?? '')?.[1]?.toLowerCase()
   const alone = n.ctx.map((_, i) => (/^\s*<\//.test(n.after[i] ?? '') ? opener(i) : undefined))
   switch (hs) {
     case 'text':
-      if (n.compared.size || f.length) return undefined
+      if (n.compared.size || f.some((x) => !TEXT_KEEPING.has(x))) return undefined
       if (n.ctx.some((c) => /href\s*=\s*["']?$/i.test(c))) return ['url', 'link']
       // Alone in a paragraph or a list item: maybe a rich text.
-      return alone.length && alone.every((t) => t === 'p' || t === 'li' || t === 'span') ? ['richtext'] : undefined
+      return alone.length && alone.every((t) => t === 'p' || t === 'li' || t === 'span') ? ['richtext'] : /(rich|body|corps|contenu|content|description|paragraph|html|intro)/i.test(name) ? ['richtext'] : undefined
     case 'richtext':
       return f.some((x) => RICH_FILTERS.has(x)) ? undefined : ['text']
     case 'number':
@@ -620,7 +637,7 @@ function fromUse(name: string, n: UseNode): ExtraField {
     ...(kind !== hs && hs !== 'group' ? { hsType: hs } : {}),
   }
   if (repeater) field.repeater = true
-  const doubt = doubtOf(shape, hs)
+  const doubt = doubtOf(shape, hs, name)
   if (doubt) field.doubt = doubt
   if (kind === 'group') field.children = [...shape.kids].map(([k, v]) => fromUse(k, v))
   if (kind === 'choice') {
