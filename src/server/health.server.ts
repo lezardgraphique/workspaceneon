@@ -43,7 +43,7 @@ const HISTORY = 7 * 24
 const TOKEN_TTL = 5 * 60_000
 /** Modules scanned per run (most recently changed first), and the time allowed for them. */
 const SCAN_MAX = 400
-const SCAN_BUDGET_MS = 8_000
+const SCAN_BUDGET_MS = 5_000
 
 const store = () => getStore(STORE)
 

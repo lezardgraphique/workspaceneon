@@ -10,7 +10,7 @@ export default async () => {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
   const token = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
   await getStore('health').setJSON('jeton', { v: token, t: Date.now() })
-  const res = await fetch(`${base}/api/sante`, { headers: { 'x-neon-sante': token, 'User-Agent': 'NeonSandbox-Sante/1' }, signal: AbortSignal.timeout(25_000) }).catch((e: unknown) => e)
+  const res = await fetch(`${base}/api/sante`, { headers: { 'x-neon-sante': token, 'User-Agent': 'NeonSandbox-Sante/1' }, signal: AbortSignal.timeout(28_000) }).catch((e: unknown) => e)
   const ok = res instanceof Response && res.ok
   return new Response(JSON.stringify({ ok, status: res instanceof Response ? res.status : String(res) }), { headers: { 'Content-Type': 'application/json' } })
 }
