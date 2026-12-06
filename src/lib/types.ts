@@ -284,6 +284,12 @@ export interface ExtraField {
    * while the value is unchanged the export writes it back exactly as it came in.
    */
   rawDefault?: string
+  /** The whole imported definition as written (JSON text): exported as is while nothing in it changed (nested key order included). */
+  rawDef?: string
+  /** The preview stand-in given at import to a definition without default (a date is « in a week » from that day). */
+  importStandIn?: Json
+  /** Read by the imported code but absent from its fields.json: a preview setting only, never exported. */
+  local?: boolean
 }
 
 export interface ModuleTree {

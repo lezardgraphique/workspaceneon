@@ -273,7 +273,8 @@ function fieldDefault(type: ExtraFieldType, v: unknown): Json | undefined {
       const src = str(v.src, 2000)
       // HubSpot's own values come back as they were: an alt left null stays null and a
       // size HubSpot didn't set is not invented (fields.json identical after a round trip).
-      const img: { [k: string]: Json } = { ...(safeJson(v) as { [k: string]: Json }), src: isSafeUrl(src, true) ? src : '', alt: v.alt === null ? null : stripTags(str(v.alt, 200)) }
+      const img: { [k: string]: Json } = { ...(safeJson(v) as { [k: string]: Json }), src: isSafeUrl(src, true) ? src : '' }
+      if (v.alt !== undefined) img.alt = v.alt === null ? null : stripTags(str(v.alt, 200))
       for (const [k, def] of [['width', 600], ['height', 300]] as const) {
         if (v[k] === undefined) delete img[k]
         else img[k] = v[k] === null ? null : num(v[k], def, 1, 4000)
@@ -294,6 +295,32 @@ function fieldDefault(type: ExtraFieldType, v: unknown): Json | undefined {
   }
 }
 
+// A field's value checked by its type. Groups (a group's default, the items of a
+// repeated group) check each key as the child of that name: a rich text inside a
+// list keeps its markup, a colour stays a colour; unknown keys as bounded JSON.
+const SIMPLE_VALUE = new Set<string>(['text', 'richtext', 'number', 'boolean', 'date', 'datetime', 'choice', 'link', 'image', 'color'])
+export function sanitizeFieldValue(f: Pick<ExtraField, 'type' | 'repeater' | 'children'>, v: unknown, depth = 0): Json | undefined {
+  if (v === undefined || depth > 5) return undefined
+  const one = (x: unknown): Json | undefined => {
+    if (f.type === 'group') {
+      if (!isObj(x)) return safeJson(x)
+      const out: { [k: string]: Json } = {}
+      for (const [k, y] of Object.entries(x).slice(0, 60)) {
+        if (!/^[\w.-]{1,60}$/.test(k) || k === '__proto__' || k === 'constructor' || k === 'prototype') continue
+        const c = (f.children ?? []).find((ch) => ch.name === k)
+        const j = c ? sanitizeFieldValue(c, y, depth + 1) : safeJson(y, 1, k)
+        if (j !== undefined) out[k] = j
+      }
+      return out
+    }
+    // HubSpot's « empty » (null) is a value too: kept for every type.
+    if (x === null) return null
+    return SIMPLE_VALUE.has(f.type) ? fieldDefault(f.type as ExtraFieldType, x) : safeJson(x)
+  }
+  if (f.repeater && Array.isArray(v)) return v.slice(0, 50).map(one).filter((x): x is Json => x !== undefined)
+  return one(v)
+}
+
 function extraField(raw: unknown, depth = 0): ExtraField | null {
   if (!isObj(raw) || depth > 4) return null
   const name = str(raw.name, 60)
@@ -306,21 +333,23 @@ function extraField(raw: unknown, depth = 0): ExtraField | null {
   if (raw.noDefault === true) out.noDefault = true
   if (Array.isArray(raw.order) && raw.order.length <= 60 && raw.order.every((k: unknown) => typeof k === 'string' && k.length <= 60)) out.order = raw.order as string[]
   if (raw.sample === true) out.sample = true
-  // Only ever used when it equals the sanitized default (see exportDefault in extra-fields.ts).
+  if (raw.local === true) out.local = true
+  // Only ever used when they equal what the export builds from the sanitized field
+  // (see exportDefault / hubspotField in extra-fields.ts): they restore key order and spelling.
   if (typeof raw.rawDefault === 'string' && raw.rawDefault.length <= 200_000) out.rawDefault = raw.rawDefault
+  if (typeof raw.rawDef === 'string' && raw.rawDef.length <= 200_000) out.rawDef = raw.rawDef
   const spec = specObj(raw.spec)
   if (spec) out.spec = spec
-  // Simple values are checked by type; groups, lists and HubSpot-only types as bounded JSON.
-  const one = (v: unknown) => fieldDefault(type, v)
-  const d =
-    type === 'group' || type === 'json' || ['url', 'file', 'font', 'alignment', 'textalignment', 'backgroundimage'].includes(type)
-      ? raw.default === undefined
-        ? undefined
-        : safeJson(raw.default)
-      : out.repeater && Array.isArray(raw.default)
-        ? (raw.default.slice(0, 50).map(one).filter((x) => x !== undefined) as Json[])
-        : one(raw.default)
+  if (type === 'group') {
+    out.children = (Array.isArray(raw.children) ? raw.children : []).slice(0, 40).map((c) => extraField(c, depth + 1)).filter((c): c is ExtraField => !!c)
+  }
+  // Values checked by type, group values key by key (see sanitizeFieldValue).
+  const d = sanitizeFieldValue(out, raw.default)
   if (d !== undefined) out.default = d
+  if (out.noDefault) {
+    const s = sanitizeFieldValue(out, raw.importStandIn)
+    if (s !== undefined) out.importStandIn = s
+  }
   if (type === 'choice') {
     out.options = (Array.isArray(raw.options) ? raw.options : [])
       .slice(0, 60)
@@ -328,9 +357,6 @@ function extraField(raw: unknown, depth = 0): ExtraField | null {
       .filter((o): o is { value: string; label: string } => !!o)
     if (!out.options.length) return null
     if (!out.repeater && (typeof out.default !== 'string' || !out.options.some((o) => o.value === out.default))) out.default = out.options[0].value
-  }
-  if (type === 'group') {
-    out.children = (Array.isArray(raw.children) ? raw.children : []).slice(0, 40).map((c) => extraField(c, depth + 1)).filter((c): c is ExtraField => !!c)
   }
   return out
 }

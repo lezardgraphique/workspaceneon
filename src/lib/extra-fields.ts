@@ -3,6 +3,7 @@ import { humanize } from './module-fields'
 import { normalizeHubl, withLegacySpecs } from './hubl-legacy'
 import type { FieldSpec } from './module-fields'
 import { HERO_IMAGE } from './templates'
+import { sanitizeFieldValue } from './sanitize-tree'
 import type { ExtraField, ExtraFieldType, Json, ModuleTree } from './types'
 
 // Module fields from HuBL code, as exact as the code allows.
@@ -679,7 +680,8 @@ export function fromSpec(raw: Record<string, unknown>): ExtraField | null {
   const { name: _n, label, type: _t, default: def, children, choices, ...rest } = raw
   void _n
   void _t
-  const field: ExtraField = { name, label: typeof label === 'string' && label.trim() ? label.trim() : humanize(name), type: kind }
+  // The label as written (a trailing space included): the export gives it back unchanged.
+  const field: ExtraField = { name, label: typeof label === 'string' && label.trim() ? label : humanize(name), type: kind }
   if (kind !== hs) field.hsType = hs
   if (raw.occurrence && typeof raw.occurrence === 'object') field.repeater = true
   if (kind === 'group') field.children = (Array.isArray(children) ? children : []).filter((c): c is Record<string, unknown> => !!c && typeof c === 'object').map(fromSpec).filter((c): c is ExtraField => !!c)
@@ -690,9 +692,15 @@ export function fromSpec(raw: Record<string, unknown>): ExtraField | null {
   if (spec && typeof spec === 'object' && !Array.isArray(spec) && Object.keys(spec).length) field.spec = spec as { [k: string]: Json }
   const d = asJson(def)
   field.default = d !== undefined && d !== null ? d : def === null ? null : standIn(field)
-  if (!('default' in raw)) field.noDefault = true
-  // Objects and lists keep the order of their keys as written (see exportDefault).
-  if (def && typeof def === 'object') field.rawDefault = JSON.stringify(def)
+  if (!('default' in raw)) {
+    field.noDefault = true
+    // A stand-in that depends on the day (a date) is recognised later by this copy.
+    if (field.default !== undefined) field.importStandIn = field.default
+  }
+  // Objects, lists and texts keep their keys' order and their spelling (&nbsp;…) as written (see exportDefault),
+  // and the whole definition its own (see hubspotField).
+  if ((def && typeof def === 'object') || typeof def === 'string') field.rawDefault = JSON.stringify(def)
+  field.rawDef = JSON.stringify(raw)
   field.order = Object.keys(raw)
   // A list that starts empty (default: []) would show nothing at all:
   // example items stand in for it until the user changes them.
@@ -744,7 +752,7 @@ export const isSample = (f: ExtraField) => !!f.sample && sameJson(f.default, sam
 // Value shown for a field whose definition gives none.
 const standIn = (f: ExtraField): Json => (f.type === 'choice' && f.options?.length ? f.options[0].value : defaultFor({ ...f, default: undefined }))
 // Still the stand-in (never edited): the export writes no default, like the original.
-const isStandIn = (f: ExtraField) => !!f.noDefault && sameJson(f.default, standIn(f))
+const isStandIn = (f: ExtraField) => !!f.noDefault && (sameJson(f.default, standIn(f)) || (f.importStandIn !== undefined && sameJson(f.default, f.importStandIn)))
 
 // ---------------------------------------------------------------------------
 // Entry point
@@ -767,10 +775,13 @@ export function analyzeFieldRefs(code: string, given: FieldSpec[] = []): ExtraFi
   const out: ExtraField[] = []
   const top = specs.filter((s) => !s.name.includes('.') && s.raw)
   const bySpec = new Map(top.map((s) => [s.name, s]))
+  // With a module's own fields.json, what the code reads but the fields.json doesn't
+  // declare stays a preview setting: the export gives back the fields.json as it was.
+  const declared = given.some((g) => g.raw)
   for (const [name, n] of a.roots) {
     const s = bySpec.get(name)
     const f = s?.raw ? fromSpec(s.raw) : null
-    out.push(f ?? fromUse(name, n))
+    out.push(f ?? (declared ? { ...fromUse(name, n), local: true } : fromUse(name, n)))
   }
   for (const s of top) if (!a.roots.has(s.name)) {
     const f = fromSpec(s.raw!)
@@ -863,20 +874,32 @@ export function scopeValue(f: ExtraField): Json {
 
 // The value to export: the imported one as written while it is unchanged
 // (same keys and values, whatever their order after a save), else the current one.
+// Unchanged also when only the tool's own checks rewrote it (an entity such as
+// &nbsp; decoded, a key reordered): what the import got is what goes back.
 function exportDefault(f: ExtraField, value: unknown): unknown {
   if (!f.rawDefault || value === undefined) return value
   try {
     const raw: unknown = JSON.parse(f.rawDefault)
-    return sameJson(raw, value) ? raw : value
+    return sameJson(raw, value) || sameJson(sanitizeFieldValue(f, raw), value) ? raw : value
   } catch {
     return value
   }
 }
 
 // One entry of fields.json: the imported definition when there is one (exact),
-// otherwise a complete HubSpot definition of the type.
+// otherwise a complete HubSpot definition of the type. While nothing in it
+// changed, the definition comes back exactly as it was written (rawDef).
 export function hubspotField(f: ExtraField): Record<string, unknown> {
-  return inOrder(fieldOut(f), f.order)
+  const built = inOrder(fieldOut(f), f.order)
+  if (f.rawDef) {
+    try {
+      const raw: unknown = JSON.parse(f.rawDef)
+      if (raw && typeof raw === 'object' && !Array.isArray(raw) && sameJson(raw, built)) return raw as Record<string, unknown>
+    } catch {
+      // Unreadable copy: the built definition stands.
+    }
+  }
+  return built
 }
 // The keys of an imported definition in their original order, new ones after.
 function inOrder(o: Record<string, unknown>, order?: string[]): Record<string, unknown> {

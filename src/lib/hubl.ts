@@ -399,7 +399,7 @@ export function treeToHubSpot(tree: ModuleTree, name: string): HubSpotExport {
   }))
   // Variables the code uses that no block owns (dates, conditions, repeaters…).
   const own = new Set(fields.map((f) => f.name))
-  const extra = (tree.fields ?? []).filter((f) => !own.has(f.name)).map(hubspotField)
+  const extra = (tree.fields ?? []).filter((f) => !own.has(f.name) && !f.local).map(hubspotField)
   const meta = {
     label: name,
     css_assets: [],

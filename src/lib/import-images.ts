@@ -5,6 +5,7 @@
 // its original address, and the note says which and why.
 
 import { guard } from '@/lib/session-guard'
+import { HERO_IMAGE } from '@/lib/templates'
 
 const URL_RE = /(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?\/[^\s"'<>()\\{}|^`]*/gi
 const IMAGE_PATH = /\.(jpe?g|png|gif|webp|bmp)$/i
@@ -14,6 +15,14 @@ const IMAGE_CONTEXT = /(src|srcset|background|poster|data-src)\s*=\s*["']?\s*$|u
 const OWN = /\/api\/(images|files)\//
 // Files hosted by HubSpot itself (file manager / CDN): they stay where they are, so a
 // module goes back to HubSpot with the same addresses (and its file manager links).
+// The tool's own example images (starters, example items of empty lists): never copied.
+const OWN_CDN = (() => {
+  try {
+    return new URL(HERO_IMAGE).origin
+  } catch {
+    return ''
+  }
+})()
 const HUBSPOT_FILES = /^https?:\/\/(?:[\w-]+\.)*(?:hubspotusercontent(?:-[\w-]+)?\.net|hubspot\.net|hubspotusercontent\.com|hs-sites(?:-[\w-]+)?\.com\/hubfs|hubfs\.[\w.-]+)\b|^https?:\/\/[^/]+\/hubfs\//i
 
 // The address to download for a token as written in the code ("&amp;" decoded,
@@ -28,7 +37,7 @@ export function findImageUrls(text: string, origin = typeof location !== 'undefi
     // "//" inside a longer word (a comment, a path) is not an address.
     if (token.startsWith('//') && /[\w:]$/.test(text.slice(Math.max(0, m.index! - 1), m.index))) continue
     const url = fetchable(token)
-    if ((origin && url.startsWith(origin)) || OWN.test(url) || HUBSPOT_FILES.test(url)) continue
+    if ((origin && url.startsWith(origin)) || OWN.test(url) || HUBSPOT_FILES.test(url) || (OWN_CDN && url.startsWith(`${OWN_CDN}/`))) continue
     const path = url.split(/[?#]/)[0]
     const before = text.slice(Math.max(0, m.index! - 80), m.index)
     if (IMAGE_PATH.test(path) || IMAGE_CONTEXT.test(before)) out.add(token)
