@@ -1,6 +1,6 @@
 import { collectFields } from './fields'
 import { scopeValue } from './extra-fields'
-import { stripTags } from './sanitize'
+import { sanitizeCssText, sanitizeHtml, stripTags } from './sanitize'
 import type { Block, ModuleTree, Section } from './types'
 
 // HuBL interpreter for previews: evaluates {{ … }}, {% if/elif/else/unless %},
@@ -1025,6 +1025,22 @@ function hasElse(blocks: Block[], from: number): boolean {
   return false
 }
 
+// A kept template rendered whole, then split like verbatimBlock does: its <style>
+// sheets (outside Outlook-only comments) go to `css`, the rest is sanitized.
+const MSO_COMMENT = /<!--\[if [^\]]*mso[^\]]*\]>[\s\S]*?<!\[endif\]-->/gi
+function renderVerbatim(source: string, sourceCss: string | undefined, sc: Scope): { html: string; css?: string } {
+  const out = renderHubl(source, sc)
+  const kept: string[] = []
+  const sheets: string[] = []
+  const html = out
+    .replace(MSO_COMMENT, (m) => `\u0000${kept.push(m) - 1}\u0000`)
+    .replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (_m, css: string) => (sheets.push(css.trim()), ''))
+    .replace(/\u0000(\d+)\u0000/g, (_m, i: string) => kept[Number(i)])
+    .trim()
+  const css = sanitizeCssText([sourceCss ?? '', ...sheets].map((x) => x.trim()).filter(Boolean).join('\n\n'))
+  return { html: sanitizeHtml(html).trim(), ...(css ? { css } : {}) }
+}
+
 export function interpretTree(tree: ModuleTree, data: Scope, keepId?: string | null): ModuleTree {
   const scope: Scope = Object.create(data)
 
@@ -1176,7 +1192,10 @@ export function interpretTree(tree: ModuleTree, data: Scope, keepId?: string | n
       case 'raw':
         // The selected HTML block is edited from its own code (variables shown as written).
         // A verbatim template is always shown rendered: its source is edited in the Code tab.
-        if (b.verbatim) return { ...b, html: text(b.html, sc), ...(b.css ? { css: text(b.css, sc) } : {}) }
+        // Rendered from its exact source when kept: HuBL first, HTML afterwards, like the
+        // platform does (tags glued to a variable, `<` in expressions, styles that use the
+        // template's own {% set %}…). The stored copy only serves older modules.
+        if (b.verbatim) return b.source != null && hasHubl(b.source) ? { ...b, ...renderVerbatim(b.source, b.sourceCss, sc) } : { ...b, html: text(b.html, sc), ...(b.css ? { css: text(b.css, sc) } : {}) }
         return b.id === keepId ? b : { ...b, html: text(b.html, sc) }
       case 'heading':
         // A heading is plain text: a rich text value printed in it (<p>Title</p>) shows its words, not its tags.
