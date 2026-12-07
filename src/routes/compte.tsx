@@ -13,6 +13,7 @@ import { PlanDemoPanel, ProBadge } from '@/components/PlanDemo'
 import { SiteSecurity } from '@/components/SiteSecurity'
 import { HealthPanel } from '@/components/HealthPanel'
 import { Integrations } from '@/components/Integrations'
+import { NO_FILL, maskEmail } from '@/lib/mask'
 import { MIN_PASSWORD, checkPassword } from '@/lib/password'
 import { createToken, listTokens, revokeToken } from '@/server/api-tokens.functions'
 import type { TokenInfo } from '@/server/api-tokens.functions'
@@ -76,25 +77,25 @@ function Compte() {
 
       <main id="contenu" className="mx-auto max-w-md px-6 pb-20">
         <h1 className="font-display text-3xl font-bold">Mon compte</h1>
-        <p className="mt-1 text-sm text-mute">{user?.email}</p>
+        <ShownEmail email={user?.email} />
 
-        <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-line bg-panel/80 p-6">
+        <form onSubmit={submit} autoComplete="off" className="mt-6 space-y-4 rounded-xl border border-line bg-panel/80 p-6">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
             <KeyRound className="size-5 text-cyan" /> Changer le mot de passe
           </h2>
-          {/* Hidden username so password managers attach the new password to this account. */}
-          <input type="email" name="email" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
+          {/* No username field and no autofill: nothing is filled in by the browser or a password
+              manager, and the account's address is not written into the page's fields. */}
           <label className="block text-sm">
             <span className="mb-1 block text-mute">Mot de passe actuel</span>
-            <input type="password" name="current-password" required autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={field} />
+            <input type="password" name="nsp-current-password" required {...NO_FILL} autoComplete="new-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={field} />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block text-mute">Nouveau mot de passe ({MIN_PASSWORD} caractères minimum)</span>
-            <input type="password" name="new-password" required autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={field} />
+            <input type="password" name="nsp-new-password" required {...NO_FILL} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={field} />
           </label>
           <label className="block text-sm">
             <span className="mb-1 block text-mute">Confirme le nouveau mot de passe</span>
-            <input type="password" name="confirm-password" required autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} className={field} />
+            <input type="password" name="nsp-confirm-password" required {...NO_FILL} autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} className={field} />
           </label>
 
           {error && (
@@ -135,7 +136,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle:
 // in this account through /mcp. The address with the token is shown once.
 function McpTokens() {
   const [tokens, setTokens] = useState<TokenInfo[] | null>(null)
-  const [label, setLabel] = useState('Claude')
+  const [label, setLabel] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fresh, setFresh] = useState<{ url: string; token: string } | null>(null)
@@ -196,7 +197,7 @@ function McpTokens() {
       <form onSubmit={create} className="flex gap-2">
         <label className="min-w-0 flex-1 text-sm">
           <span className="sr-only">Nom de la connexion</span>
-          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} required placeholder="Nom (ex. Claude)" className={field} />
+          <input value={label} onChange={(e) => setLabel(e.target.value)} {...NO_FILL} maxLength={60} required placeholder="Nom (ex. Claude)" className={field} />
         </label>
         <button type="submit" disabled={busy} className="inline-flex shrink-0 items-center gap-2 rounded-md bg-pink-fill px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60">
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Créer
@@ -209,7 +210,7 @@ function McpTokens() {
           <div className="flex gap-2">
             <label className="min-w-0 flex-1">
               <span className="sr-only">Adresse du serveur MCP</span>
-              <input readOnly value={fresh.url} onFocus={(e) => e.currentTarget.select()} className={`${field} font-mono text-xs lg:text-xs`} />
+              <input readOnly {...NO_FILL} value={fresh.url} onFocus={(e) => e.currentTarget.select()} className={`${field} font-mono text-xs lg:text-xs`} />
             </label>
             <button type="button" onClick={() => copy('url', fresh.url)} className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-cyan/60 px-3 text-cyan hover:bg-cyan/10">
               {copied === 'url' ? <Check className="size-4" /> : <Copy className="size-4" />} {copied === 'url' ? 'Copié' : 'Copier'}
@@ -268,5 +269,24 @@ function McpTokens() {
         </ul>
       )}
     </section>
+  )
+}
+
+// The address is masked by default (screen shared, shoulder surfing); « Afficher » shows it for a moment.
+function ShownEmail({ email }: { email?: string | null }) {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (!shown) return
+    const t = setTimeout(() => setShown(false), 10_000)
+    return () => clearTimeout(t)
+  }, [shown])
+  if (!email) return null
+  return (
+    <p className="mt-1 flex items-center gap-2 text-sm text-mute">
+      <span>{shown ? email : maskEmail(email)}</span>
+      <button type="button" onClick={() => setShown((v) => !v)} aria-pressed={shown} className="tap-auto text-xs text-cyan underline-offset-2 hover:underline">
+        {shown ? 'Masquer' : 'Afficher'}
+      </button>
+    </p>
   )
 }

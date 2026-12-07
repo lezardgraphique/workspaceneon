@@ -128,6 +128,8 @@ function withHeaders<T>(result: T, res: Response, url: URL, method: string): T {
     if (PUBLIC.test(url.pathname) && method === 'GET') res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
     // Pages and server functions carry an account's data: never kept by a
     // shared cache (CDN, proxy); the browser checks again before reusing them.
+    // Mon compte is never stored at all (back button or cache of a shared computer).
+    else if (url.pathname === '/compte') res.headers.set('Cache-Control', 'no-store')
     else if (!res.headers.has('Cache-Control')) res.headers.set('Cache-Control', 'private, no-cache')
   }
   return result

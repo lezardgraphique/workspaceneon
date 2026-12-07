@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Brain, Check, Loader2, Palette, Sparkles, Trash2 } from 'lucide-react'
+import { NO_FILL } from '@/lib/mask'
 
 import { BRAND_FIELDS, BRAND_KEY, MAX_MEMORIES, MAX_MEMORY_CHARS, MEMORIES_KEY, emptyBrand, hasBrand, parseBrand, parseMemories, storeMemories } from '@/lib/brand'
 import type { BrandProfile, Memory } from '@/lib/brand'
@@ -84,7 +85,7 @@ export function BrandPanel() {
         <summary className="cursor-pointer text-sm font-semibold text-white">Remplir à partir de tes textes</summary>
         <label className="mt-3 block text-sm">
           <span className="mb-1 block text-mute">Colle un ou plusieurs e-mails, une newsletter ou une page écrite dans le style de ta marque</span>
-          <textarea value={sample} onChange={(e) => setSample(e.target.value)} maxLength={30_000} rows={5} className={`${field} min-h-28`} />
+          <textarea {...NO_FILL} value={sample} onChange={(e) => setSample(e.target.value)} maxLength={30_000} rows={5} className={`${field} min-h-28`} />
         </label>
         <button
           type="button"
@@ -111,9 +112,9 @@ export function BrandPanel() {
         <label key={f.key} className="block text-sm">
           <span className="mb-1 block text-mute">{f.label}</span>
           {f.long ? (
-            <textarea value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} maxLength={f.max} rows={2} placeholder={f.hint} className={field} />
+            <textarea {...NO_FILL} value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} maxLength={f.max} rows={2} placeholder={f.hint} className={field} />
           ) : (
-            <input value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} maxLength={f.max} placeholder={f.hint} className={field} />
+            <input {...NO_FILL} value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} maxLength={f.max} placeholder={f.hint} className={field} />
           )}
         </label>
       ))}
@@ -193,7 +194,7 @@ export function MemoriesPanel() {
       >
         <label className="min-w-0 flex-1 text-sm">
           <span className="sr-only">Nouvelle mémoire</span>
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_MEMORY_CHARS} placeholder="Ex. Ma newsletter s’appelle « Le Mag’ IT »" className={field} />
+          <input {...NO_FILL} value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_MEMORY_CHARS} placeholder="Ex. Ma newsletter s’appelle « Le Mag’ IT »" className={field} />
         </label>
         <button type="submit" disabled={!text.trim() || list.length >= MAX_MEMORIES} className="shrink-0 rounded-md border border-cyan/60 px-3 py-2 text-sm text-cyan hover:bg-cyan/10 disabled:opacity-50">
           Ajouter

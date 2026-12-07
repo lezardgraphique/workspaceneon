@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Check, Copy, Loader2, Plug, Send, Trash2, Webhook } from 'lucide-react'
+import { NO_FILL } from '@/lib/mask'
 
 import {
   addWebhook,
@@ -65,12 +66,12 @@ export function Integrations() {
 function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () => Promise<void> }) {
   const hub = data.hubspot
   const [token, setToken] = useState('')
-  const [folder, setFolder] = useState(hub?.folder ?? 'neon-sandbox')
+  const [folder, setFolder] = useState(hub?.folder ?? '')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
 
-  useEffect(() => setFolder(hub?.folder ?? 'neon-sandbox'), [hub?.folder])
+  useEffect(() => setFolder(hub?.folder ?? ''), [hub?.folder])
 
   const run = async (key: string, fn: () => Promise<unknown>, done = '') => {
     setError('')
@@ -88,7 +89,7 @@ function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () 
   }
   const connect = (e: FormEvent) => {
     e.preventDefault()
-    void run('connect', () => connectHubspot({ data: { token: token.trim(), folder } }).then(() => setToken('')), 'HubSpot est connecté.')
+    void run('connect', () => connectHubspot({ data: { token: token.trim(), folder: folder.trim() || 'neon-sandbox' } }).then(() => setToken('')), 'HubSpot est connecté.')
   }
 
   return (
@@ -113,11 +114,11 @@ function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () 
           <form onSubmit={connect} className="space-y-2">
             <label className="block text-sm">
               <span className="mb-1 block text-xs text-mute">Clé d’accès de l’application privée</span>
-              <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} required minLength={20} maxLength={300} placeholder="pat-…" className={`${field} font-mono`} />
+              <input type="password" {...NO_FILL} autoComplete="new-password" value={token} onChange={(e) => setToken(e.target.value)} required minLength={20} maxLength={300} placeholder="pat-…" className={`${field} font-mono`} />
             </label>
             <label className="block text-sm">
               <span className="mb-1 block text-xs text-mute">Dossier du Design Manager où publier</span>
-              <input value={folder} onChange={(e) => setFolder(e.target.value)} required maxLength={200} className={field} />
+              <input value={folder} onChange={(e) => setFolder(e.target.value)} {...NO_FILL} maxLength={200} placeholder="neon-sandbox" className={field} />
             </label>
             <button type="submit" disabled={!!busy} className="inline-flex items-center gap-2 rounded-md bg-pink-fill px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60">
               {busy === 'connect' && <Loader2 className="size-4 animate-spin" />} Connecter HubSpot
@@ -139,7 +140,7 @@ function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () 
           >
             <label className="min-w-0 flex-1 text-sm">
               <span className="sr-only">Dossier du Design Manager</span>
-              <input value={folder} onChange={(e) => setFolder(e.target.value)} required maxLength={200} className={field} />
+              <input value={folder} onChange={(e) => setFolder(e.target.value)} {...NO_FILL} required maxLength={200} placeholder="neon-sandbox" className={field} />
             </label>
             <button type="submit" disabled={!!busy || folder === hub.folder} className="shrink-0 rounded-md border border-cyan/60 px-3 text-sm text-cyan hover:bg-cyan/10 disabled:opacity-50">
               Changer de dossier
@@ -249,7 +250,7 @@ function Webhooks({ data, reload }: { data: IntegrationsOverview; reload: () => 
           <div className="flex gap-2">
             <label className="min-w-0 flex-1">
               <span className="sr-only">Secret de signature</span>
-              <input readOnly value={secret} onFocus={(e) => e.currentTarget.select()} className={`${field} font-mono text-xs lg:text-xs`} />
+              <input readOnly {...NO_FILL} value={secret} onFocus={(e) => e.currentTarget.select()} className={`${field} font-mono text-xs lg:text-xs`} />
             </label>
             <button
               type="button"
@@ -276,7 +277,7 @@ function Webhooks({ data, reload }: { data: IntegrationsOverview; reload: () => 
         <form onSubmit={add} className="space-y-2">
           <label className="block text-sm">
             <span className="mb-1 block text-xs text-mute">Adresse https à appeler</span>
-            <input type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} required maxLength={500} placeholder="https://hooks.zapier.com/…" className={field} />
+            <input type="url" inputMode="url" {...NO_FILL} value={url} onChange={(e) => setUrl(e.target.value)} required maxLength={500} placeholder="https://hooks.zapier.com/…" className={field} />
           </label>
           <fieldset className="space-y-1">
             <legend className="mb-1 text-xs text-mute">Événements</legend>

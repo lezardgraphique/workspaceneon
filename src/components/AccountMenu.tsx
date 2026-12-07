@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useRouteContext } from '@tanstack/react-router'
 import { logout } from '@netlify/identity'
 import { Loader2, LogOut, User } from 'lucide-react'
+import { maskEmail } from '@/lib/mask'
 
 import { isOffline, refreshPending, syncAll } from '@/lib/data'
 import { wipeLocal } from '@/lib/local-store'
@@ -43,8 +44,8 @@ export function AccountMenu() {
 
   return (
     <div className="flex items-center gap-1.5 text-sm text-mute sm:gap-2">
-      <Link to="/compte" className="inline-flex max-w-[14rem] items-center gap-1.5 truncate rounded-md border border-line px-2 py-1.5 hover:border-violet hover:text-white sm:px-3" title={`Mon compte · ${user.email}`}>
-        <User className="size-4 shrink-0 text-violet" aria-hidden /> <span className="sr-only">Mon compte</span> <span className="sr-only truncate md:not-sr-only">{user.email}</span>
+      <Link to="/compte" className="inline-flex max-w-[14rem] items-center gap-1.5 truncate rounded-md border border-line px-2 py-1.5 hover:border-violet hover:text-white sm:px-3" title={`Mon compte · ${maskEmail(user.email)}`}>
+        <User className="size-4 shrink-0 text-violet" aria-hidden /> <span className="sr-only">Mon compte</span> <span className="sr-only truncate md:not-sr-only">{maskEmail(user.email)}</span>
       </Link>
       <button
         onClick={out}
