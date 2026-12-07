@@ -57,7 +57,7 @@ export function HealthPanel() {
   const bad = week.filter((p) => p.status !== 'ok').length
 
   return (
-    <section aria-labelledby="sante-titre" className="mx-auto mt-2 max-w-4xl px-6 pb-6 max-sm:px-4">
+    <section id="sante" aria-labelledby="sante-titre">
       <div className="space-y-5 rounded-xl border border-line bg-panel/80 p-6 max-sm:p-4">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="sante-titre" className="flex items-center gap-2 font-display text-lg font-semibold">

@@ -42,7 +42,7 @@ export function PlanDemoPanel() {
     { v: 'pro', label: 'Pro' },
   ]
   return (
-    <section aria-labelledby="formules-titre" className="mt-6 space-y-4 rounded-xl border border-line bg-panel/80 p-6">
+    <section id="formules" aria-labelledby="formules-titre" className=" space-y-4 rounded-xl border border-line bg-panel/80 p-6">
       <h2 id="formules-titre" className="flex items-center gap-2 font-display text-lg font-semibold">
         <Crown className="size-5 text-cyan" /> Formules (démo)
       </h2>

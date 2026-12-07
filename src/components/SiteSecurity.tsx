@@ -53,7 +53,7 @@ export function SiteSecurity() {
   const blockedIps = new Set(data.active.filter((b) => b.kind === 'ip').map((b) => b.value))
 
   return (
-    <section aria-labelledby="secu-titre" className="mx-auto mt-2 max-w-4xl px-6 pb-20 max-sm:px-4">
+    <section id="securite" aria-labelledby="secu-titre">
       <div className="space-y-6 rounded-xl border border-line bg-panel/80 p-6 max-sm:p-4">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="secu-titre" className="flex items-center gap-2 font-display text-lg font-semibold">

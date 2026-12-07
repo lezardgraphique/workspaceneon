@@ -9,7 +9,7 @@ import { AppHeader } from '@/components/AppHeader'
 import { BrandPanel, MemoriesPanel } from '@/components/BrandSettings'
 import { DeleteAccount } from '@/components/DeleteAccount'
 import { LegalLink } from '@/components/LegalLink'
-import { PlanDemoPanel, ProBadge } from '@/components/PlanDemo'
+import { PlanDemoPanel, ProBadge, useFormule } from '@/components/PlanDemo'
 import { SiteSecurity } from '@/components/SiteSecurity'
 import { HealthPanel } from '@/components/HealthPanel'
 import { Integrations } from '@/components/Integrations'
@@ -75,12 +75,16 @@ function Compte() {
         <AccountMenu />
       </AppHeader>
 
-      <main id="contenu" className="mx-auto max-w-md px-6 pb-20">
+      <main id="contenu" className="mx-auto max-w-5xl px-6 pb-20 max-sm:px-4">
         <h1 className="font-display text-3xl font-bold">Mon compte</h1>
         <ShownEmail email={user?.email} />
 
-        <form onSubmit={submit} autoComplete="off" className="mt-6 space-y-4 rounded-xl border border-line bg-panel/80 p-6">
-          <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <div className="mt-6 lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10">
+          <AccountNav />
+          <div className="compte-sections min-w-0 max-w-3xl space-y-6">
+
+        <form id="mot-de-passe" aria-labelledby="mdp-titre" onSubmit={submit} autoComplete="off" className="space-y-4 rounded-xl border border-line bg-panel/80 p-6">
+          <h2 id="mdp-titre" className="flex items-center gap-2 font-display text-lg font-semibold">
             <KeyRound className="size-5 text-cyan" /> Changer le mot de passe
           </h2>
           {/* No username field and no autofill: nothing is filled in by the browser or a password
@@ -114,15 +118,17 @@ function Compte() {
           </button>
         </form>
 
-        <BrandPanel />
-        <MemoriesPanel />
-        <PlanDemoPanel />
-        <McpTokens />
-        <Integrations />
-        <DeleteAccount />
+            <BrandPanel />
+            <MemoriesPanel />
+            <McpTokens />
+            <Integrations />
+            <PlanDemoPanel />
+            <HealthPanel />
+            <SiteSecurity />
+            <DeleteAccount />
+          </div>
+        </div>
       </main>
-      <HealthPanel />
-      <SiteSecurity />
       <footer className="pb-10 text-center text-sm">
         <LegalLink />
       </footer>
@@ -185,7 +191,7 @@ function McpTokens() {
   }
 
   return (
-    <section aria-labelledby="mcp-titre" className="mt-6 space-y-4 rounded-xl border border-line bg-panel/80 p-6">
+    <section id="ia" aria-labelledby="mcp-titre" className="space-y-4 rounded-xl border border-line bg-panel/80 p-6">
       <h2 id="mcp-titre" className="flex items-center gap-2 font-display text-lg font-semibold">
         <Bot className="size-5 text-cyan" /> Connexion IA (MCP) et API <ProBadge />
       </h2>
@@ -196,8 +202,8 @@ function McpTokens() {
 
       <form onSubmit={create} className="flex gap-2">
         <label className="min-w-0 flex-1 text-sm">
-          <span className="sr-only">Nom de la connexion</span>
-          <input value={label} onChange={(e) => setLabel(e.target.value)} {...NO_FILL} maxLength={60} required placeholder="Nom (ex. Claude)" className={field} />
+          <span className="mb-1 block text-xs text-mute">Nom de la connexion</span>
+          <input value={label} onChange={(e) => setLabel(e.target.value)} {...NO_FILL} maxLength={60} required className={field} />
         </label>
         <button type="submit" disabled={busy} className="inline-flex shrink-0 items-center gap-2 rounded-md bg-pink-fill px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60">
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Créer
@@ -288,5 +294,64 @@ function ShownEmail({ email }: { email?: string | null }) {
         {shown ? 'Masquer' : 'Afficher'}
       </button>
     </p>
+  )
+}
+
+// Table of contents: a sticky column on desktop, a scrolling row of chips on
+// phones and tablets. Admin-only sections appear only for the site admin.
+const NAV: { group: string; admin?: boolean; items: { id: string; label: string }[] }[] = [
+  { group: 'Compte', items: [{ id: 'mot-de-passe', label: 'Mot de passe' }] },
+  { group: 'Maily', items: [{ id: 'marque', label: 'Ma marque' }, { id: 'memoires', label: 'Mémoires' }] },
+  { group: 'Connexions', items: [{ id: 'ia', label: 'IA et API' }, { id: 'connexions', label: 'Plateformes et automatisations' }] },
+  { group: 'Administration', admin: true, items: [{ id: 'formules', label: 'Formules (démo)' }, { id: 'sante', label: 'Santé de l’outil' }, { id: 'securite', label: 'Sécurité du site' }] },
+  { group: 'Zone sensible', items: [{ id: 'suppression', label: 'Supprimer le compte' }] },
+]
+
+function AccountNav() {
+  const { admin } = useFormule()
+  const [current, setCurrent] = useState('mot-de-passe')
+  const groups = NAV.filter((g) => !g.admin || admin)
+  useEffect(() => {
+    const ids = groups.flatMap((g) => g.items.map((i) => i.id))
+    const seen = new Map<string, boolean>()
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) seen.set(e.target.id, e.isIntersecting)
+        const first = ids.find((id) => seen.get(id))
+        if (first) setCurrent(first)
+      },
+      { rootMargin: '0px 0px -60% 0px' },
+    )
+    for (const id of ids) {
+      const el = document.getElementById(id)
+      if (el) io.observe(el)
+    }
+    return () => io.disconnect()
+  }, [admin])
+  return (
+    <nav aria-label="Sections de Mon compte" className="max-lg:-mx-4 max-lg:mb-6 max-lg:overflow-x-auto max-lg:px-4 lg:sticky lg:top-6 lg:self-start">
+      <ul className="flex gap-2 lg:flex-col lg:gap-4">
+        {groups.map((g) => (
+          <li key={g.group} className="contents lg:block">
+            <span className="hidden text-xs font-semibold uppercase tracking-wide text-mute lg:mb-1 lg:block">{g.group}</span>
+            <ul className="contents lg:block lg:space-y-0.5">
+              {g.items.map((i) => (
+                <li key={i.id} className="shrink-0">
+                  <a
+                    href={`#${i.id}`}
+                    aria-current={current === i.id ? 'location' : undefined}
+                    className={`tap-auto block whitespace-nowrap rounded-full border px-3 py-1.5 text-sm lg:rounded-md lg:border-0 lg:border-l-2 lg:px-3 lg:py-1 ${
+                      current === i.id ? 'border-cyan text-cyan lg:bg-cyan/5' : 'border-line text-mute hover:text-white lg:border-transparent'
+                    }`}
+                  >
+                    {i.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }

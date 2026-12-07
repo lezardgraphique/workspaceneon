@@ -41,7 +41,7 @@ export function DeleteAccount() {
   }
 
   return (
-    <section aria-labelledby="suppr-titre" className="mt-6 space-y-3 rounded-xl border border-pink/40 bg-panel/80 p-6">
+    <section id="suppression" aria-labelledby="suppr-titre" className=" space-y-3 rounded-xl border border-pink/40 bg-panel/80 p-6">
       <h2 id="suppr-titre" className="flex items-center gap-2 font-display text-lg font-semibold">
         <UserX className="size-5 text-pink" aria-hidden /> Supprimer mon compte
       </h2>

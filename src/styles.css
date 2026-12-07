@@ -489,3 +489,6 @@ select:-webkit-autofill {
 .skip-link:focus {
   transform: none;
 }
+
+/* Mon compte: anchors land below the top edge. */
+.compte-sections [id] { scroll-margin-top: 1.5rem; }

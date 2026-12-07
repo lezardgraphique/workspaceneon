@@ -15,9 +15,11 @@ import {
 } from '@/server/integrations.functions'
 import type { IntegrationsOverview, WebhookInfo } from '@/server/integrations.functions'
 
-// « Connexions » (account page): HubSpot (publish modules into the Design
-// Manager, read them back into the import window) and outgoing webhooks
-// (Zapier, Make, n8n, Slack…). Keys are sent once and never shown again.
+// « Connexions » (account page): the connectors on offer (`Connectors`), the
+// publishing platform (HubSpot today: publish modules into the Design Manager,
+// read them back into the import window) and outgoing webhooks (Zapier, Make,
+// n8n…). Copy stays platform-neutral outside the platform's own card. Keys are
+// sent once and never shown again. No placeholder in any field (nothing hinted).
 
 const field =
   'w-full rounded-md border border-line bg-void px-3 py-2.5 text-base text-white placeholder:text-mute focus:border-cyan focus:outline-none lg:text-sm'
@@ -36,14 +38,15 @@ export function Integrations() {
   }, [])
 
   return (
-    <section id="connexions" aria-labelledby="connexions-titre" className="mt-6 space-y-6 rounded-xl border border-line bg-panel/80 p-6">
+    <section id="connexions" aria-labelledby="connexions-titre" className="space-y-6 rounded-xl border border-line bg-panel/80 p-6">
       <h2 id="connexions-titre" className="flex items-center gap-2 font-display text-lg font-semibold">
-        <Plug className="size-5 text-cyan" /> Connexions
+        <Plug className="size-5 text-cyan" /> Plateformes et automatisations
       </h2>
       <p className="text-sm text-mute">
-        Relie l’outil à tes services : publie un module directement dans HubSpot, récupère ceux qui y sont déjà, et préviens tes autres
-        outils quand un module change. Les clés sont chiffrées et ne sont plus jamais affichées.
+        Relie l’outil à tes plateformes : publie un module directement dans ta plateforme d’e-mailing ou ton CMS, récupère ceux qui y
+        sont déjà, et préviens tes outils d’automatisation quand un module change. Les clés sont chiffrées et ne sont plus jamais affichées.
       </p>
+      <Connectors />
       {error && (
         <p role="alert" className="rounded-md border border-pink/40 bg-pink/10 px-3 py-2 text-sm text-pink">
           {error}
@@ -60,6 +63,31 @@ export function Integrations() {
         </>
       ) : null}
     </section>
+  )
+}
+
+// What can be connected, and how. Only real routes: the platform card and the
+// webhooks below, and the MCP section for AI assistants.
+const CONNECTORS: { kind: string; names: string; how: string; href: string }[] = [
+  { kind: 'Plateforme e-mail et CMS', names: 'HubSpot', how: 'Publier et importer des modules', href: '#plateforme' },
+  { kind: 'Automatisations', names: 'Zapier, Make, n8n, Power Automate, Pipedream', how: 'Webhook à chaque événement', href: '#webhooks' },
+  { kind: 'Messageries d’équipe', names: 'Slack, Microsoft Teams, Discord', how: 'Via un outil d’automatisation', href: '#webhooks' },
+  { kind: 'Assistants IA', names: 'Claude, ChatGPT et tout client MCP', how: 'Connexion IA (MCP) et API', href: '#ia' },
+]
+
+function Connectors() {
+  return (
+    <ul aria-label="Connecteurs possibles" className="grid gap-2 sm:grid-cols-2">
+      {CONNECTORS.map((c) => (
+        <li key={c.kind}>
+          <a href={c.href} className="tap-auto block h-full rounded-lg border border-line bg-void/50 p-3 text-sm hover:border-cyan">
+            <span className="block text-xs font-semibold uppercase tracking-wide text-cyan">{c.kind}</span>
+            <span className="mt-1 block text-white">{c.names}</span>
+            <span className="mt-0.5 block text-xs text-mute">{c.how}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -93,7 +121,7 @@ function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () 
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-line bg-void/50 p-4">
+    <div id="plateforme" className="space-y-3 rounded-lg border border-line bg-void/50 p-4">
       <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
         HubSpot
         {hub ? (
@@ -107,18 +135,21 @@ function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () 
       </h3>
       {!hub ? (
         <>
-          <p className="text-xs text-mute">
-            Dans HubSpot : Paramètres › Intégrations › Applications privées › Créer, coche le droit <code className="text-white">content</code>{' '}
-            (CMS), puis copie la clé d’accès (elle commence par <code className="text-white">pat-</code>).
-          </p>
+          <details className="text-xs text-mute">
+            <summary className="cursor-pointer text-cyan">Où trouver la clé d’accès ?</summary>
+            <p className="mt-1">
+              Dans la plateforme : Paramètres › Intégrations › Applications privées › Créer, coche le droit{' '}
+              <code className="text-white">content</code> (CMS), puis copie la clé d’accès.
+            </p>
+          </details>
           <form onSubmit={connect} className="space-y-2">
             <label className="block text-sm">
               <span className="mb-1 block text-xs text-mute">Clé d’accès de l’application privée</span>
-              <input type="password" {...NO_FILL} autoComplete="new-password" value={token} onChange={(e) => setToken(e.target.value)} required minLength={20} maxLength={300} placeholder="pat-…" className={`${field} font-mono`} />
+              <input type="password" {...NO_FILL} autoComplete="new-password" value={token} onChange={(e) => setToken(e.target.value)} required minLength={20} maxLength={300} className={`${field} font-mono`} />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-xs text-mute">Dossier du Design Manager où publier</span>
-              <input value={folder} onChange={(e) => setFolder(e.target.value)} {...NO_FILL} maxLength={200} placeholder="neon-sandbox" className={field} />
+              <span className="mb-1 block text-xs text-mute">Dossier où publier (facultatif, « neon-sandbox » si vide)</span>
+              <input value={folder} onChange={(e) => setFolder(e.target.value)} {...NO_FILL} maxLength={200} className={field} />
             </label>
             <button type="submit" disabled={!!busy} className="inline-flex items-center gap-2 rounded-md bg-pink-fill px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60">
               {busy === 'connect' && <Loader2 className="size-4 animate-spin" />} Connecter HubSpot
@@ -136,13 +167,13 @@ function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () 
               e.preventDefault()
               void run('folder', () => setHubspotFolder({ data: { folder } }), 'Dossier enregistré.')
             }}
-            className="flex gap-2"
+            className="flex items-end gap-2"
           >
             <label className="min-w-0 flex-1 text-sm">
-              <span className="sr-only">Dossier du Design Manager</span>
-              <input value={folder} onChange={(e) => setFolder(e.target.value)} {...NO_FILL} required maxLength={200} placeholder="neon-sandbox" className={field} />
+              <span className="mb-1 block text-xs text-mute">Dossier où publier</span>
+              <input value={folder} onChange={(e) => setFolder(e.target.value)} {...NO_FILL} required maxLength={200} className={field} />
             </label>
-            <button type="submit" disabled={!!busy || folder === hub.folder} className="shrink-0 rounded-md border border-cyan/60 px-3 text-sm text-cyan hover:bg-cyan/10 disabled:opacity-50">
+            <button type="submit" disabled={!!busy || folder === hub.folder} className="shrink-0 rounded-md border border-cyan/60 px-3 py-2.5 text-sm text-cyan hover:bg-cyan/10 disabled:opacity-50">
               Changer de dossier
             </button>
           </form>
@@ -208,12 +239,12 @@ function Webhooks({ data, reload }: { data: IntegrationsOverview; reload: () => 
     })
 
   return (
-    <div className="space-y-3 rounded-lg border border-line bg-void/50 p-4">
+    <div id="webhooks" className="space-y-3 rounded-lg border border-line bg-void/50 p-4">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <Webhook className="size-4 text-cyan" /> Webhooks
       </h3>
       <p className="text-xs text-mute">
-        Une adresse https (Zapier, Make, n8n, Slack…) reçoit un POST JSON signé à chaque événement choisi. Vérifie la signature :{' '}
+        Une adresse https (Zapier, Make, n8n, Power Automate…) reçoit un POST JSON signé à chaque événement choisi. Vérifie la signature :{' '}
         <code className="text-white">X-Neon-Signature = sha256=HMAC(secret, horodatage + « . » + corps)</code>, l’horodatage étant dans{' '}
         <code className="text-white">X-Neon-Timestamp</code>.
       </p>
@@ -277,7 +308,7 @@ function Webhooks({ data, reload }: { data: IntegrationsOverview; reload: () => 
         <form onSubmit={add} className="space-y-2">
           <label className="block text-sm">
             <span className="mb-1 block text-xs text-mute">Adresse https à appeler</span>
-            <input type="url" inputMode="url" {...NO_FILL} value={url} onChange={(e) => setUrl(e.target.value)} required maxLength={500} placeholder="https://hooks.zapier.com/…" className={field} />
+            <input type="url" inputMode="url" {...NO_FILL} value={url} onChange={(e) => setUrl(e.target.value)} required maxLength={500} className={field} />
           </label>
           <fieldset className="space-y-1">
             <legend className="mb-1 text-xs text-mute">Événements</legend>

@@ -27,15 +27,15 @@ export interface BrandProfile {
   fonts: string
 }
 
-export const BRAND_FIELDS: { key: keyof BrandProfile; label: string; hint: string; max: number; long?: boolean }[] = [
-  { key: 'name', label: 'Nom de la marque', hint: 'M2I Formation', max: 80 },
-  { key: 'audience', label: 'Public visé', hint: 'Responsables formation, DSI et salariés en reconversion', max: 400, long: true },
-  { key: 'tone', label: 'Ton et personnalité', hint: 'Expert mais accessible, phrases courtes, vouvoiement, enthousiaste sans excès', max: 500, long: true },
-  { key: 'words', label: 'Mots et tournures à utiliser', hint: 'formation certifiante, montée en compétences ; écrire « M2I » avec un I majuscule', max: 500, long: true },
-  { key: 'avoid', label: 'À éviter', hint: 'anglicismes inutiles, points d’exclamation en série, promesses chiffrées', max: 400, long: true },
-  { key: 'mentions', label: 'Mentions obligatoires', hint: 'Éligible au CPF quand c’est le cas ; « Session garantie » seulement si confirmée', max: 500, long: true },
-  { key: 'colors', label: 'Couleurs', hint: '#e73938 rouge, #161637 bleu nuit, #33cc00 vert', max: 200 },
-  { key: 'fonts', label: 'Polices', hint: 'Arial, Helvetica, sans-serif', max: 120 },
+export const BRAND_FIELDS: { key: keyof BrandProfile; label: string; max: number; long?: boolean }[] = [
+  { key: 'name', label: 'Nom de la marque', max: 80 },
+  { key: 'audience', label: 'Public visé', max: 400, long: true },
+  { key: 'tone', label: 'Ton et personnalité', max: 500, long: true },
+  { key: 'words', label: 'Mots et tournures à utiliser', max: 500, long: true },
+  { key: 'avoid', label: 'À éviter', max: 400, long: true },
+  { key: 'mentions', label: 'Mentions obligatoires', max: 500, long: true },
+  { key: 'colors', label: 'Couleurs', max: 200 },
+  { key: 'fonts', label: 'Polices', max: 120 },
 ]
 
 export const emptyBrand = (): BrandProfile => ({ name: '', audience: '', tone: '', words: '', avoid: '', mentions: '', colors: '', fonts: '' })
