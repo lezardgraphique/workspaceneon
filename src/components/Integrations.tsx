@@ -138,8 +138,9 @@ function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () 
           <details className="text-xs text-mute">
             <summary className="cursor-pointer text-cyan">Où trouver la clé d’accès ?</summary>
             <p className="mt-1">
-              Dans la plateforme : Paramètres › Intégrations › Applications privées › Créer, coche le droit{' '}
-              <code className="text-white">content</code> (CMS), puis copie la clé d’accès.
+              Dans la plateforme : Paramètres › Intégrations › Applications privées › Créer. Dans « Champs d’application », cherche
+              « source_code » et coche <code className="text-white">cms.source_code.read</code> et{' '}
+              <code className="text-white">cms.source_code.write</code>, puis copie la clé d’accès.
             </p>
           </details>
           <form onSubmit={connect} className="space-y-2">

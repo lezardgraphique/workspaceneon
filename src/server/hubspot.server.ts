@@ -1,4 +1,4 @@
-// HubSpot, with the owner's private app key (scope `content`): publish a module
+// HubSpot, with the owner's private app key (scopes `cms.source_code.read` + `cms.source_code.write`): publish a module
 // into the Design Manager and read modules back from it (CMS Source Code API:
 // a module is the folder `<name>.module` holding module.html, module.css,
 // fields.json, meta.json, module.js). The date-versioned path is tried first,
@@ -43,12 +43,17 @@ function explain(status: number, body: string): string {
   if (status === 401) return 'Clé HubSpot refusée (expirée ou révoquée) : reconnecte HubSpot dans Mon compte.'
   if (status === 403) {
     // HubSpot names what is missing (MISSING_SCOPES + required scopes): say it as it is.
-    const scopes = [...new Set([...body.matchAll(/"(content|cms\.[a-z_.]+)"/g)].map((m) => m[1]))].slice(0, 6)
+    let scopes: string[] = []
+    try {
+      const j = JSON.parse(body) as { errors?: { context?: Record<string, unknown> }[] }
+      for (const e of j.errors ?? []) for (const v of Object.values(e.context ?? {})) if (Array.isArray(v)) scopes.push(...v.filter((x): x is string => typeof x === 'string'))
+    } catch {
+      /* not JSON */
+    }
+    scopes = [...new Set(scopes)].filter((x) => /^[a-z][a-z0-9_.-]{1,60}$/.test(x)).slice(0, 6)
     const why = /MISSING_SCOPES/.test(body)
-      ? `il manque ${scopes.length ? `le droit ${scopes.map((x) => `« ${x} »`).join(' ou ')}` : 'un droit'} à l’application privée (Champs d’application, puis « Valider les modifications » et copier la clé à nouveau)`
-      : /portal|tier|subscription|hub/i.test(body)
-        ? 'ce compte HubSpot n’a pas accès au Design Manager par l’API (abonnement CMS ou droits du compte)'
-        : 'l’application privée doit avoir le droit « content » (CMS), et la clé doit être celle d’une application privée, pas une clé personnelle'
+      ? `il manque ${scopes.length ? `le droit ${scopes.map((x) => `« ${x} »`).join(' ou ')}` : 'les droits « cms.source_code.read » et « cms.source_code.write »'} à l’application privée (Champs d’application, puis « Valider les modifications »)`
+      : 'l’application privée doit avoir les droits « cms.source_code.read » et « cms.source_code.write », et la clé doit être celle d’une application privée, pas une clé personnelle'
     return `Accès refusé par HubSpot : ${why}.`
   }
   if (status === 404) return 'Introuvable dans le Design Manager.'
@@ -87,7 +92,7 @@ export class HubSpot {
     const res = await this.call('/account-info/v3/details')
     if (res.status === 401) throw new HubSpotError(explain(401, ''), 401)
     const data = res.ok ? ((await res.json()) as { portalId?: number; companyName?: string; uiDomain?: string }) : {}
-    // The key must also reach the Design Manager (scope `content`). Probe an
+    // The key must also reach the Design Manager (scope `cms.source_code.read`). Probe an
     // ordinary path (a missing folder answers 404, which is fine); HubSpot's own
     // folders (@hubspot) may be refused even with the right scope.
     const probe = await this.source('/published/metadata/neon-sandbox', { headers: { Accept: 'application/json' } })
