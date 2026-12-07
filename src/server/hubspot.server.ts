@@ -4,7 +4,7 @@
 // fields.json, meta.json, module.js). The date-versioned path is tried first,
 // the v3 one if the account doesn't know it yet. Only api.hubapi.com is called.
 const API = 'https://api.hubapi.com'
-const BASES = ['/cms/source-code/2026-09', '/cms/v3/source-code']
+const BASES = ['/cms/source-code/2026-03', '/cms/v3/source-code']
 const TIMEOUT = 10_000
 export const MODULE_FILES = ['module.html', 'module.css', 'fields.json', 'meta.json', 'module.js'] as const
 export type ModuleFiles = Partial<Record<(typeof MODULE_FILES)[number], string>>
@@ -41,7 +41,16 @@ export const moduleFolder = (name: string) =>
 
 function explain(status: number, body: string): string {
   if (status === 401) return 'Clé HubSpot refusée (expirée ou révoquée) : reconnecte HubSpot dans Mon compte.'
-  if (status === 403) return 'Accès refusé par HubSpot : l’application privée doit avoir le droit « content » (CMS).'
+  if (status === 403) {
+    // HubSpot names what is missing (MISSING_SCOPES + required scopes): say it as it is.
+    const scopes = [...new Set([...body.matchAll(/"(content|cms\.[a-z_.]+)"/g)].map((m) => m[1]))].slice(0, 6)
+    const why = /MISSING_SCOPES/.test(body)
+      ? `il manque ${scopes.length ? `le droit ${scopes.map((x) => `« ${x} »`).join(' ou ')}` : 'un droit'} à l’application privée (Champs d’application, puis « Valider les modifications » et copier la clé à nouveau)`
+      : /portal|tier|subscription|hub/i.test(body)
+        ? 'ce compte HubSpot n’a pas accès au Design Manager par l’API (abonnement CMS ou droits du compte)'
+        : 'l’application privée doit avoir le droit « content » (CMS), et la clé doit être celle d’une application privée, pas une clé personnelle'
+    return `Accès refusé par HubSpot : ${why}.`
+  }
   if (status === 404) return 'Introuvable dans le Design Manager.'
   if (status === 429) return 'HubSpot limite les appels : réessaie dans un instant.'
   const msg = /"message"\s*:\s*"([^"]{1,200})"/.exec(body)?.[1]
@@ -62,12 +71,12 @@ export class HubSpot {
     let last: Response | null = null
     for (const b of bases) {
       const res = await this.call(b + rest, init)
-      // A 404 on the date-versioned path may mean the version isn't there: try the next one.
-      if (res.status === 404 && !this.base && b !== bases[bases.length - 1]) {
+      // A 404 / 400 / 403 on the date-versioned path (version or its granular scopes unknown to this account): try the next one.
+      if ((res.status === 404 || res.status === 400 || res.status === 403) && !this.base && b !== bases[bases.length - 1]) {
         last = res
         continue
       }
-      if (res.status !== 404) this.base = b
+      if (res.status !== 404 && res.status !== 400 && res.status !== 403) this.base = b
       return res
     }
     return last!
@@ -78,9 +87,11 @@ export class HubSpot {
     const res = await this.call('/account-info/v3/details')
     if (res.status === 401) throw new HubSpotError(explain(401, ''), 401)
     const data = res.ok ? ((await res.json()) as { portalId?: number; companyName?: string; uiDomain?: string }) : {}
-    // The key must also reach the Design Manager (scope `content`).
-    const probe = await this.source('/published/metadata/@hubspot', { headers: { Accept: 'application/json' } })
-    if (probe.status === 401 || probe.status === 403) throw new HubSpotError(explain(probe.status, ''), probe.status)
+    // The key must also reach the Design Manager (scope `content`). Probe an
+    // ordinary path (a missing folder answers 404, which is fine); HubSpot's own
+    // folders (@hubspot) may be refused even with the right scope.
+    const probe = await this.source('/published/metadata/neon-sandbox', { headers: { Accept: 'application/json' } })
+    if (probe.status === 401 || probe.status === 403) throw new HubSpotError(explain(probe.status, await probe.text().catch(() => '')), probe.status)
     return { portalId: data.portalId ? String(data.portalId) : '', name: data.companyName ?? data.uiDomain ?? '' }
   }
 
