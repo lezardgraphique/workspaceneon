@@ -5,7 +5,8 @@ import { standaloneEmail, treeToHubSpot } from '@/lib/hubl'
 import { useEscape } from '@/hooks/use-escape'
 import { nativeOf } from '@/lib/native'
 import type { ModuleTree } from '@/lib/types'
-import { integrationsOverview, notifyExport, publishToHubspot } from '@/server/integrations.functions'
+import { integrationsOverview, notifyExport, publishToHubspot, publishToPlatform } from '@/server/integrations.functions'
+import type { PlatformKind } from '@/lib/platform-html'
 
 const slug = (s: string) =>
   s
@@ -33,12 +34,16 @@ export function ExportDialog({
   useEscape(onClose)
   // HubSpot connected (Mon compte › Connexions)? Asked once, only online.
   const [hubspot, setHubspot] = useState<{ folder: string } | null>(null)
-  const [publishing, setPublishing] = useState(false)
+  const [platforms, setPlatforms] = useState<{ kind: PlatformKind; label: string }[]>([])
+  const [publishing, setPublishing] = useState<string | false>(false)
   const [published, setPublished] = useState<{ ok: boolean; text: string } | null>(null)
   useEffect(() => {
     if (!moduleId || (typeof navigator !== 'undefined' && !navigator.onLine)) return
     integrationsOverview()
-      .then((o) => setHubspot(o.hubspot ? { folder: o.hubspot.folder } : null))
+      .then((o) => {
+        setHubspot(o.hubspot ? { folder: o.hubspot.folder } : null)
+        setPlatforms(o.platforms.filter((p) => p.connected).map((p) => ({ kind: p.kind, label: p.label })))
+      })
       .catch(() => setHubspot(null))
   }, [moduleId])
   // One `module.exporte` notice per dialog (webhooks of the account), never blocking.
@@ -50,7 +55,7 @@ export function ExportDialog({
   }
   const publish = async () => {
     if (!moduleId) return
-    setPublishing(true)
+    setPublishing('hubspot')
     setPublished(null)
     try {
       await beforePublish?.()
@@ -58,6 +63,20 @@ export function ExportDialog({
       setPublished({ ok: true, text: `Publié dans HubSpot : ${r.path}` })
     } catch (e) {
       setPublished({ ok: false, text: e instanceof Error && e.message ? e.message : 'Publication impossible pour le moment.' })
+    } finally {
+      setPublishing(false)
+    }
+  }
+  const publishTo = async (kind: PlatformKind, label: string) => {
+    if (!moduleId) return
+    setPublishing(kind)
+    setPublished(null)
+    try {
+      await beforePublish?.()
+      const r = await publishToPlatform({ data: { kind, id: moduleId } })
+      setPublished({ ok: true, text: `${r.updated ? 'Mis à jour' : 'Publié'} dans ${r.label} : ${r.target}.` })
+    } catch (e) {
+      setPublished({ ok: false, text: e instanceof Error && e.message ? e.message : `Publication dans ${label} impossible pour le moment.` })
     } finally {
       setPublishing(false)
     }
@@ -153,13 +172,24 @@ export function ExportDialog({
             <button
               type="button"
               onClick={publish}
-              disabled={publishing}
+              disabled={!!publishing}
               title={`Envoie module.html, module.css, fields.json et meta.json dans le dossier « ${hubspot.folder} » du Design Manager`}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-cyan/60 px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan/10 disabled:opacity-60"
             >
-              {publishing ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />} Publier dans HubSpot
+              {publishing === 'hubspot' ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />} Publier dans HubSpot
             </button>
           )}
+          {platforms.map((p) => (
+            <button
+              key={p.kind}
+              type="button"
+              onClick={() => void publishTo(p.kind, p.label)}
+              disabled={!!publishing}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-cyan/60 px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan/10 disabled:opacity-60"
+            >
+              {publishing === p.kind ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />} Publier dans {p.label}
+            </button>
+          ))}
         </div>
         {published && (
           <p role={published.ok ? 'status' : 'alert'} className={`border-b border-line px-4 py-2 text-xs ${published.ok ? 'text-cyan' : 'text-pink'}`}>

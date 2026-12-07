@@ -6,14 +6,16 @@ import { NO_FILL } from '@/lib/mask'
 import {
   addWebhook,
   connectHubspot,
+  connectPlatform,
   disconnectHubspot,
+  disconnectPlatform,
   integrationsOverview,
   removeWebhook,
   setHubspotFolder,
   testWebhook,
   toggleWebhook,
 } from '@/server/integrations.functions'
-import type { IntegrationsOverview, WebhookInfo } from '@/server/integrations.functions'
+import type { IntegrationsOverview, PlatformInfo, WebhookInfo } from '@/server/integrations.functions'
 
 // « Connexions » (account page): the connectors on offer (`Connectors`), the
 // publishing platform (HubSpot today: publish modules into the Design Manager,
@@ -59,6 +61,7 @@ export function Integrations() {
       ) : data ? (
         <>
           <HubSpotCard data={data} reload={load} />
+          <OtherPlatforms data={data} reload={load} />
           <Webhooks data={data} reload={load} />
         </>
       ) : null}
@@ -70,6 +73,8 @@ export function Integrations() {
 // webhooks below, and the MCP section for AI assistants.
 const CONNECTORS: { kind: string; names: string; how: string; href: string }[] = [
   { kind: 'Plateforme e-mail et CMS', names: 'HubSpot', how: 'Publier et importer des modules', href: '#plateforme' },
+  { kind: 'Plateformes d’e-mailing', names: 'Brevo, Mailchimp, Mailjet, Klaviyo, SendGrid, Marketo, Salesforce Marketing Cloud', how: 'Publier un module comme modèle d’e-mail', href: '#autres-plateformes' },
+  { kind: 'Boutique', names: 'Shopify', how: 'Publier un module dans le thème', href: '#autres-plateformes' },
   { kind: 'Automatisations', names: 'Zapier, Make, n8n, Power Automate, Pipedream', how: 'Webhook à chaque événement', href: '#webhooks' },
   { kind: 'Messageries d’équipe', names: 'Slack, Microsoft Teams, Discord', how: 'Via un outil d’automatisation', href: '#webhooks' },
   { kind: 'Assistants IA', names: 'Claude, ChatGPT et tout client MCP', how: 'Connexion IA (MCP) et API', href: '#ia' },
@@ -88,6 +93,127 @@ function Connectors() {
         </li>
       ))}
     </ul>
+  )
+}
+
+// The other platforms: one folded card each (connect with the platform's own
+// keys, then « Exporter » offers « Publier dans … »). Nothing is pre-filled.
+function OtherPlatforms({ data, reload }: { data: IntegrationsOverview; reload: () => Promise<void> }) {
+  const on = data.platforms.filter((p) => p.connected).length
+  return (
+    <div id="autres-plateformes" className="space-y-2">
+      <h3 className="text-sm font-semibold">
+        Autres plateformes <span className="font-normal text-mute">· {on ? `${on} connectée${on > 1 ? 's' : ''}` : 'aucune connectée'}</span>
+      </h3>
+      <p className="text-xs text-mute">
+        Une fois connectée, « Exporter » propose « Publier dans … » : le module part comme modèle, avec les balises de personnalisation de la plateforme
+        (prénom, désinscription…). Republier le même module met à jour le même modèle. Un module importé depuis cette plateforme y retourne avec son
+        code d’origine.
+      </p>
+      {data.platforms.map((p) => (
+        <PlatformCard key={p.kind} p={p} reload={reload} />
+      ))}
+    </div>
+  )
+}
+
+function PlatformCard({ p, reload }: { p: PlatformInfo; reload: () => Promise<void> }) {
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    setError('')
+    setNote('')
+    setBusy(true)
+    try {
+      await fn()
+      setValues({})
+      await reload()
+      setNote(done)
+    } catch (e) {
+      setError(errText(e, 'Action impossible pour le moment. Réessaie dans un instant.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const c = p.connected
+  return (
+    <details className="group rounded-lg border border-line bg-void/50 open:border-cyan/40">
+      <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold">
+        {p.label}
+        {c ? (
+          <span className="rounded-full bg-cyan/10 px-2 py-0.5 text-xs font-normal text-cyan">connecté{c.name ? ` · ${c.name}` : ''}</span>
+        ) : (
+          <span className="rounded-full bg-line px-2 py-0.5 text-xs font-normal text-mute">non connecté</span>
+        )}
+      </summary>
+      <div className="space-y-3 px-4 pb-4">
+        <p className="text-xs text-mute">Chaque module publié y devient {p.target}.</p>
+        {!c ? (
+          <>
+            <details className="text-xs text-mute">
+              <summary className="cursor-pointer text-cyan">Où trouver les accès ?</summary>
+              <p className="mt-1">{p.howTo}</p>
+            </details>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void run(() => connectPlatform({ data: { kind: p.kind, values } }), `${p.label} est connecté.`)
+              }}
+              className="space-y-2"
+            >
+              {p.fields.map((f) => (
+                <label key={f.key} className="block text-sm">
+                  <span className="mb-1 block text-xs text-mute">{f.label}</span>
+                  <input
+                    {...NO_FILL}
+                    type={f.secret ? 'password' : 'text'}
+                    autoComplete={f.secret ? 'new-password' : 'off'}
+                    value={values[f.key] ?? ''}
+                    onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                    required={!f.optional}
+                    maxLength={300}
+                    spellCheck={false}
+                    className={`${field} ${f.secret ? 'font-mono' : ''}`}
+                  />
+                </label>
+              ))}
+              <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-md bg-pink-fill px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60">
+                {busy && <Loader2 className="size-4 animate-spin" />} Connecter {p.label}
+              </button>
+            </form>
+          </>
+        ) : (
+          <>
+            {Object.keys(c.shown).length > 0 && (
+              <ul className="space-y-0.5 text-xs text-mute">
+                {p.fields
+                  .filter((f) => c.shown[f.key])
+                  .map((f) => (
+                    <li key={f.key}>
+                      {f.label} : <span className="text-white">{c.shown[f.key]}</span>
+                    </li>
+                  ))}
+              </ul>
+            )}
+            <p className="text-xs text-mute">
+              Les clés sont chiffrées et ne s’affichent plus.{c.lastUsedAt ? ` Dernière publication le ${when(c.lastUsedAt)}.` : ''}
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run(() => disconnectPlatform({ data: { kind: p.kind } }), `${p.label} est déconnecté.`)}
+              className="text-xs text-mute underline underline-offset-2 hover:text-white disabled:opacity-50"
+            >
+              Déconnecter {p.label}
+            </button>
+          </>
+        )}
+        {error && <p role="alert" className="rounded-md border border-pink/40 bg-pink/10 px-3 py-2 text-xs text-pink">{error}</p>}
+        {note && <p role="status" className="text-xs text-cyan">{note}</p>}
+      </div>
+    </details>
   )
 }
 

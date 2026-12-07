@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { db } from '../../db/index.js'
 import { integrations, modules, webhooks } from '../../db/schema.js'
 import { requireUser } from '@/server/auth.server'
+import type { PlatformKind } from '@/lib/platform-html'
 
 const origin = () => new URL(getRequest().url).origin
 const UUID = z.uuid()
@@ -23,7 +24,16 @@ export interface WebhookInfo {
   lastStatus: number | null
   failures: number
 }
+export interface PlatformInfo {
+  kind: PlatformKind
+  label: string
+  target: string
+  howTo: string
+  fields: { key: string; label: string; secret: boolean; optional: boolean }[]
+  connected: { account: string; name: string; shown: Record<string, string>; lastUsedAt: string | null } | null
+}
 export interface IntegrationsOverview {
+  platforms: PlatformInfo[]
   hubspot: { account: string; name: string; folder: string; lastUsedAt: string | null } | null
   webhooks: WebhookInfo[]
   events: Record<string, string>
@@ -40,12 +50,23 @@ const message = (e: unknown) => (e instanceof Error ? e.message : 'Action imposs
 export const integrationsOverview = createServerFn({ method: 'GET' }).handler(async (): Promise<IntegrationsOverview> => {
   const user = await requireUser()
   const { EVENT_LABELS, MAX_WEBHOOKS } = await import('@/server/webhooks.server')
-  const [[hub], hooks] = await Promise.all([
-    db.select().from(integrations).where(and(eq(integrations.userId, user.id), eq(integrations.kind, 'hubspot'))),
-    db.select().from(webhooks).where(eq(webhooks.userId, user.id)),
-  ])
+  const { PLATFORMS } = await import('@/server/platforms.server')
+  const [rows, hooks] = await Promise.all([db.select().from(integrations).where(eq(integrations.userId, user.id)), db.select().from(webhooks).where(eq(webhooks.userId, user.id))])
+  const hub = rows.find((r) => r.kind === 'hubspot')
   const s = (hub?.settings ?? {}) as { folder?: string; name?: string }
   return {
+    platforms: Object.values(PLATFORMS).map((d) => {
+      const row = rows.find((r) => r.kind === d.kind)
+      const st = (row?.settings ?? {}) as { name?: string; shown?: Record<string, string> }
+      return {
+        kind: d.kind,
+        label: d.label,
+        target: d.target,
+        howTo: d.howTo,
+        fields: d.fields.map((f) => ({ key: f.key, label: f.label, secret: !!f.secret, optional: !!f.optional })),
+        connected: row ? { account: row.account, name: st.name ?? '', shown: st.shown ?? {}, lastUsedAt: row.lastUsedAt?.toISOString() ?? null } : null,
+      }
+    }),
     hubspot: hub ? { account: hub.account, name: s.name ?? '', folder: s.folder || 'neon-sandbox', lastUsedAt: hub.lastUsedAt?.toISOString() ?? null } : null,
     webhooks: hooks.map((h) => ({
       id: h.id,
@@ -103,6 +124,55 @@ export const disconnectHubspot = createServerFn({ method: 'POST' }).handler(asyn
   await db.delete(integrations).where(and(eq(integrations.userId, user.id), eq(integrations.kind, 'hubspot')))
   return { ok: true }
 })
+
+// ---- Other platforms (Brevo, Mailchimp, Mailjet, Klaviyo, SendGrid, Marketo,
+// Marketing Cloud, Shopify): every value of the form is sealed together; only
+// the non-secret ones are kept readable to show which account is connected.
+
+const PLATFORM = z.enum(['brevo', 'mailchimp', 'mailjet', 'klaviyo', 'sendgrid', 'marketo', 'salesforce', 'shopify'])
+
+export const connectPlatform = createServerFn({ method: 'POST' })
+  .validator(z.object({ kind: PLATFORM, values: z.record(z.string().max(40), z.string().max(400)) }))
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    const { PLATFORMS, checkValues } = await import('@/server/platforms.server')
+    const { seal } = await import('@/server/secrets.server')
+    const def = PLATFORMS[data.kind]
+    try {
+      const cfg = checkValues(def, data.values)
+      const acc = await def.verify(cfg)
+      const shown = Object.fromEntries(def.fields.filter((f) => !f.secret && cfg[f.key]).map((f) => [f.key, cfg[f.key]]))
+      const values = { account: acc.account.slice(0, 120), secret: await seal(JSON.stringify(cfg)), settings: { name: acc.name.slice(0, 120), shown, published: {} } }
+      await db
+        .insert(integrations)
+        .values({ userId: user.id, kind: data.kind, ...values })
+        .onConflictDoUpdate({ target: [integrations.userId, integrations.kind], set: values })
+      return { account: values.account, name: values.settings.name }
+    } catch (e) {
+      throw new Error(message(e))
+    }
+  })
+
+export const disconnectPlatform = createServerFn({ method: 'POST' })
+  .validator(z.object({ kind: PLATFORM }))
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    await db.delete(integrations).where(and(eq(integrations.userId, user.id), eq(integrations.kind, data.kind)))
+    return { ok: true }
+  })
+
+/** Publishes the stored module to the platform; the same module updates the same template next time. */
+export const publishToPlatform = createServerFn({ method: 'POST' })
+  .validator(z.object({ kind: PLATFORM, id: UUID }))
+  .handler(async ({ data }) => {
+    const user = await requireUser()
+    const { publishPlatformFor } = await import('@/server/integrations.server')
+    try {
+      return await publishPlatformFor(user.id, data.kind, data.id, origin())
+    } catch (e) {
+      throw new Error(message(e))
+    }
+  })
 
 /** Publishes the module (its export files) into the Design Manager. */
 export const publishToHubspot = createServerFn({ method: 'POST' })
