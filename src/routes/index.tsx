@@ -10,6 +10,7 @@ import { AppHeader, headerButton } from '@/components/AppHeader'
 import { ByLzg, LegalLink } from '@/components/LegalLink'
 import { EmailFrame } from '@/components/EmailFrame'
 import { Maily } from '@/components/Maily'
+import { FreeQuotaBanner } from '@/components/PlanDemo'
 import { NeonCube } from '@/components/NeonCube'
 import { previewEmail } from '@/lib/hubl'
 import { KOFI_URL } from '@/lib/links'
@@ -350,6 +351,7 @@ function Library() {
 
         <section id="mes-modules" className="mt-20 scroll-mt-24 max-sm:mt-12">
           <h2 className="font-display text-2xl font-semibold">Mes modules</h2>
+          <FreeQuotaBanner count={modules.length} />
           {modules.length === 0 ? (
             <div className="mt-5 flex items-center gap-4 rounded-xl border border-dashed border-line p-6 text-mute">
               <Maily size={56} mood="thinking" decorative />

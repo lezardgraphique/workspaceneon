@@ -9,6 +9,7 @@ import { AppHeader } from '@/components/AppHeader'
 import { BrandPanel, MemoriesPanel } from '@/components/BrandSettings'
 import { DeleteAccount } from '@/components/DeleteAccount'
 import { LegalLink } from '@/components/LegalLink'
+import { PlanDemoPanel, ProBadge } from '@/components/PlanDemo'
 import { SiteSecurity } from '@/components/SiteSecurity'
 import { HealthPanel } from '@/components/HealthPanel'
 import { Integrations } from '@/components/Integrations'
@@ -114,6 +115,7 @@ function Compte() {
 
         <BrandPanel />
         <MemoriesPanel />
+        <PlanDemoPanel />
         <McpTokens />
         <Integrations />
         <DeleteAccount />
@@ -184,7 +186,7 @@ function McpTokens() {
   return (
     <section aria-labelledby="mcp-titre" className="mt-6 space-y-4 rounded-xl border border-line bg-panel/80 p-6">
       <h2 id="mcp-titre" className="flex items-center gap-2 font-display text-lg font-semibold">
-        <Bot className="size-5 text-cyan" /> Connexion IA (MCP) et API
+        <Bot className="size-5 text-cyan" /> Connexion IA (MCP) et API <ProBadge />
       </h2>
       <p className="text-sm text-mute">
         Branche Neon Sandbox Pro à Claude (ou à une autre IA compatible MCP), à tes scripts ou à un outil d’automatisation : ils

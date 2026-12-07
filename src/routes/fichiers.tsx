@@ -6,6 +6,7 @@ import { Check, Copy, Download, FileText, FolderOpen, Loader2, Trash2, Upload } 
 import { AccountMenu } from '@/components/AccountMenu'
 import { AppHeader } from '@/components/AppHeader'
 import { LegalLink } from '@/components/LegalLink'
+import { ProBadge } from '@/components/PlanDemo'
 import { isOffline } from '@/lib/data'
 import { FILE_TYPES, MAX_FILE_BYTES, PAGE_SIZE, formatSize, isImageType } from '@/lib/files'
 import type { FileList, StoredFile } from '@/lib/files'
@@ -102,7 +103,7 @@ function FilesPage() {
           <div>
             <h1 className="font-display text-3xl font-bold">
               <FolderOpen className="mr-2 inline size-7 text-cyan" />
-              Fichiers
+              Fichiers <ProBadge />
             </h1>
             <p className="mt-1 text-sm text-mute">Images, PDF, documents : stocke-les ici et copie leur lien pour tes modules.</p>
           </div>

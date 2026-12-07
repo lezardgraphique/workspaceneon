@@ -16,6 +16,7 @@ import { Route as ConnexionRouteImport } from './routes/connexion'
 import { Route as CountdownDotgifRouteImport } from './routes/countdown[.]gif'
 import { Route as FichiersRouteImport } from './routes/fichiers'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
+import { Route as TarifsRouteImport } from './routes/tarifs'
 import { Route as ApercuModuleIdRouteImport } from './routes/apercu.$moduleId'
 import { Route as ApiFilesRouteImport } from './routes/api.files'
 import { Route as ApiGenerateRouteImport } from './routes/api.generate'
@@ -64,6 +65,11 @@ const FichiersRoute = FichiersRouteImport.update({
 const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
   id: '/mentions-legales',
   path: '/mentions-legales',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TarifsRoute = TarifsRouteImport.update({
+  id: '/tarifs',
+  path: '/tarifs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApercuModuleIdRoute = ApercuModuleIdRouteImport.update({
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/countdown.gif': typeof CountdownDotgifRoute
   '/fichiers': typeof FichiersRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/tarifs': typeof TarifsRoute
   '/apercu/$moduleId': typeof ApercuModuleIdRoute
   '/api/files': typeof ApiFilesRoute
   '/api/generate': typeof ApiGenerateRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/countdown.gif': typeof CountdownDotgifRoute
   '/fichiers': typeof FichiersRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/tarifs': typeof TarifsRoute
   '/apercu/$moduleId': typeof ApercuModuleIdRoute
   '/api/files': typeof ApiFilesRoute
   '/api/generate': typeof ApiGenerateRoute
@@ -192,6 +200,7 @@ export interface FileRoutesById {
   '/countdown.gif': typeof CountdownDotgifRoute
   '/fichiers': typeof FichiersRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/tarifs': typeof TarifsRoute
   '/apercu/$moduleId': typeof ApercuModuleIdRoute
   '/api/files': typeof ApiFilesRoute
   '/api/generate': typeof ApiGenerateRoute
@@ -217,6 +226,7 @@ export interface FileRouteTypes {
     | '/countdown.gif'
     | '/fichiers'
     | '/mentions-legales'
+    | '/tarifs'
     | '/apercu/$moduleId'
     | '/api/files'
     | '/api/generate'
@@ -240,6 +250,7 @@ export interface FileRouteTypes {
     | '/countdown.gif'
     | '/fichiers'
     | '/mentions-legales'
+    | '/tarifs'
     | '/apercu/$moduleId'
     | '/api/files'
     | '/api/generate'
@@ -263,6 +274,7 @@ export interface FileRouteTypes {
     | '/countdown.gif'
     | '/fichiers'
     | '/mentions-legales'
+    | '/tarifs'
     | '/apercu/$moduleId'
     | '/api/files'
     | '/api/generate'
@@ -287,6 +299,7 @@ export interface RootRouteChildren {
   CountdownDotgifRoute: typeof CountdownDotgifRoute
   FichiersRoute: typeof FichiersRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
+  TarifsRoute: typeof TarifsRoute
   ApercuModuleIdRoute: typeof ApercuModuleIdRoute
   ApiFilesRoute: typeof ApiFilesRoute
   ApiGenerateRoute: typeof ApiGenerateRoute
@@ -352,6 +365,13 @@ declare module '@tanstack/react-router' {
       path: '/mentions-legales'
       fullPath: '/mentions-legales'
       preLoaderRoute: typeof MentionsLegalesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tarifs': {
+      id: '/tarifs'
+      path: '/tarifs'
+      fullPath: '/tarifs'
+      preLoaderRoute: typeof TarifsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apercu/$moduleId': {
@@ -463,6 +483,7 @@ const rootRouteChildren: RootRouteChildren = {
   CountdownDotgifRoute: CountdownDotgifRoute,
   FichiersRoute: FichiersRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
+  TarifsRoute: TarifsRoute,
   ApercuModuleIdRoute: ApercuModuleIdRoute,
   ApiFilesRoute: ApiFilesRoute,
   ApiGenerateRoute: ApiGenerateRoute,
