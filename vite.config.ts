@@ -17,6 +17,9 @@ function assetManifest(): Plugin {
         .filter((f) => /\.(js|css|woff2?)$/.test(f))
         .map((f) => '/' + f)
       this.emitFile({ type: 'asset', fileName: 'asset-manifest.json', source: JSON.stringify({ files }) })
+      // Commit of this build (set by Netlify), read by the daily watch to check
+      // that the site online is the one on GitHub main.
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ commit: process.env.COMMIT_REF ?? null }) })
     },
   }
 }
