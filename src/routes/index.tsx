@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
-import { ArrowRight, BookOpen, ChevronDown, Columns3, Code2, Download, Eye, FolderOpen, Heart, Layers, LayoutTemplate, Loader2, MailCheck, BookmarkCheck, MousePointerClick, Sparkles, Trash2, Wand2, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Braces, Plug, ChevronDown, Columns3, Code2, Download, Eye, FolderOpen, Heart, Layers, LayoutTemplate, Loader2, MailCheck, BookmarkCheck, MousePointerClick, Sparkles, Trash2, Wand2, X } from 'lucide-react'
 
 import { AccountMenu } from '@/components/AccountMenu'
 import { BackupPanel } from '@/components/BackupPanel'
@@ -11,7 +11,7 @@ import { ByLzg, LegalLink } from '@/components/LegalLink'
 import { EmailFrame } from '@/components/EmailFrame'
 import { Maily } from '@/components/Maily'
 import { FreeQuotaBanner } from '@/components/PlanDemo'
-import { NeonCube } from '@/components/NeonCube'
+import { integrationsOverview } from '@/server/integrations.functions'
 import { previewEmail } from '@/lib/hubl'
 import { KOFI_URL } from '@/lib/links'
 import { SEASONS, useSeason } from '@/lib/seasons'
@@ -119,13 +119,13 @@ function Library() {
     if (on) requestAnimationFrame(() => document.getElementById('premiers-pas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
-  const start = async (key: string, withMaily = false) => {
+  const start = async (key: string, withMaily = false, withImport = false) => {
     const starter = STARTERS.find((s) => s.key === key)!
-    setBusy(key)
+    setBusy(withImport ? `${key}-import` : key)
     setError(null)
     try {
       const mod = await createLocalFirst(starter.key === 'blank' ? 'Nouveau module' : starter.name, starter.build())
-      await navigate({ to: '/editor/$moduleId', params: { moduleId: mod.id }, search: withMaily ? { maily: 1 } : {} })
+      await navigate({ to: '/editor/$moduleId', params: { moduleId: mod.id }, search: withMaily ? { maily: 1 } : withImport ? { importer: 1 } : {} })
     } catch {
       setError('Impossible de créer le module pour le moment. Vérifie ta connexion puis réessaie.')
     } finally {
@@ -154,7 +154,7 @@ function Library() {
   }
 
   return (
-    <div className="min-h-screen neon-grid">
+    <div className="min-h-screen bg-void">
       <AppHeader web>
         <Link to="/fichiers" aria-label="Fichiers" className={`${headerButton} hover:border-cyan hover:text-white`}>
           <FolderOpen className="size-4 text-cyan" /> <span className="hidden sm:inline">Fichiers</span>
@@ -172,91 +172,121 @@ function Library() {
       </AppHeader>
 
       <main id="contenu" className="mx-auto max-w-6xl px-6 pb-24">
-        {/* Computer and tablet: text and Maily centred in the screen's height under the bar.
-            Phone held sideways: from the top. Phone upright: Maily small, beside her bubble, just above the buttons. */}
-        <section className="relative grid items-center gap-10 py-12 max-md:gap-0 max-md:overflow-x-clip max-md:pt-5 max-md:pb-8 md:min-h-[calc(100svh-4.25rem)] md:grid-cols-[1.4fr_1fr] md:content-center md:py-8 short:min-h-0 short:content-start short:pt-3">
-          <div className="max-md:contents touch:-translate-y-[2px]">
-            <p className="mb-4 font-mono text-xs uppercase tracking-[0.25em] text-cyan">Modules email & web · HTML · HuBL</p>
-            <h1 className="font-display text-4xl leading-[1.05] font-bold md:text-6xl land:text-4xl">
-              Construis tes modules email &amp; web <span className="neon-text">à la vitesse de la lumière.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg text-mute max-sm:mt-4 max-sm:text-base">
-              Un <strong className="font-semibold text-white">module</strong>, c'est un morceau d'e-mail ou de page web prêt à
-              réutiliser : bandeau, carte produit, bouton, pied de page. Ici, tu le construis en cliquant dans l'aperçu ou en
-              écrivant le code, les deux restent synchronisés, puis tu l'exportes vers ton outil d'envoi ou ton site.
-            </p>
-            <p className="mt-3 max-w-xl text-sm text-mute">Pas besoin de savoir coder : Maily, ton assistante, peut tout faire avec toi.</p>
-            {error && (
-              <p role="alert" className="mt-6 max-w-xl rounded-lg border border-pink/50 bg-pink/10 px-4 py-3 text-sm text-pink">
-                {error}
+        {/* « Néon net » home: a hero card (greeting, promise, three actions, Maily) beside the
+            account at a glance (modules, blocks, connected platforms); the library comes right after. */}
+        <section aria-labelledby="accueil-titre" className="grid gap-4 pt-8 pb-10 max-sm:pt-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="relative overflow-hidden rounded-3xl border border-line bg-gradient-to-b from-night to-space p-8 max-sm:p-5">
+            <div className="relative z-10 max-w-xl md:max-w-[min(36rem,calc(100%-14rem))]">
+              <p className="mb-3 font-mono text-xs uppercase tracking-[0.25em] text-cyan">{greeting()}</p>
+              <h1 id="accueil-titre" className="font-display text-4xl leading-[1.08] font-bold max-sm:text-3xl">
+                Crée un module, <span className="text-pink">exporte-le partout.</span>
+              </h1>
+              <p className="mt-4 text-base leading-relaxed text-[#b4b4cc]">
+                Un <strong className="font-semibold text-white">module</strong>, c'est un morceau d'e-mail ou de page web prêt à
+                réutiliser. Construis-le en cliquant dans l'aperçu ou dans le code : il ressort à l'identique dans ton export et dans
+                tes plateformes. Pas besoin de savoir coder, Maily t'aide à chaque étape.
               </p>
-            )}
-            <div className="mt-8 grid max-w-md grid-cols-2 gap-3 max-md:order-3 max-sm:mt-5 max-sm:max-w-none md:mt-6 md:gap-2">
-              <button
-                onClick={() => start('newsletter')}
-                disabled={!!busy}
-                className={`glow-pink ${CTA} border-pink-fill bg-pink-fill text-white hover:brightness-110`}
-              >
-                {busy === 'newsletter' ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
-                Créer un module
-              </button>
-              <button
-                onClick={() => start('blank', true)}
-                disabled={!!busy}
-                className={`${CTA} border-cyan/60 text-cyan hover:bg-cyan/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan`}
-              >
-                {busy === 'blank' ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-                Parler à Maily
-              </button>
-              {/* The four buttons form a grid of equal tiles. */}
-              {(guide === false || modules.length > 0) && (
-                <div className="contents">
-                  {guide === false && (
-                    <button
-                      type="button"
-                      onClick={() => showGuide(true)}
-                      className={`${CTA} border-line hover:border-cyan`}
-                    >
-                      <BookOpen className="size-4 shrink-0 text-cyan" /> <span className="truncate">Guide<span className="max-[379px]:hidden"> de démarrage</span></span>
-                    </button>
-                  )}
-                  {modules.length > 0 && (
-                    <a
-                      href="#mes-modules"
-                      className={`${CTA} border-line hover:border-cyan`}
-                    >
-                      Mes modules ({modules.length})
-                    </a>
-                  )}
-                </div>
+              {error && (
+                <p role="alert" className="mt-5 rounded-lg border border-pink/50 bg-pink/10 px-4 py-3 text-sm text-pink">
+                  {error}
+                </p>
+              )}
+              <div className="mt-6 flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-1">
+                <button onClick={() => start('newsletter')} disabled={!!busy} className={`glow-pink ${CTA} border-pink-fill bg-pink-fill text-white hover:brightness-110`}>
+                  {busy === 'newsletter' ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}
+                  Nouveau module
+                </button>
+                <button onClick={() => start('blank', false, true)} disabled={!!busy} className={`${CTA} border-line text-white hover:border-cyan`}>
+                  {busy === 'blank-import' ? <Loader2 className="size-4 animate-spin" /> : <Braces className="size-4 text-cyan" />}
+                  Importer du code
+                </button>
+                <button onClick={() => start('blank', true)} disabled={!!busy} className={`${CTA} border-pink/45 bg-pink/5 text-[#ff7ab8] hover:bg-pink/10`}>
+                  {busy === 'blank' ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                  Parler à Maily
+                </button>
+              </div>
+              {guide === false && (
+                <button type="button" onClick={() => showGuide(true)} className="mt-4 inline-flex items-center gap-1.5 text-sm text-mute hover:text-white">
+                  <BookOpen className="size-4 text-cyan" /> Guide de démarrage
+                </button>
               )}
             </div>
-          </div>
-          {/* Computer and tablet: Maily sits in a box as tall as the visible screen
-              under the bar, so she is centred on the screen even when the text is taller. */}
-          <div className="max-md:contents md:flex md:h-[calc(100svh-8.25rem)] md:items-center md:justify-center md:self-start short:block short:h-auto">
-            {/* Never cut: on a phone upright Maily sits above the buttons, small, beside her bubble;
-                on tablets and phones sideways she is sized to the screen height. */}
-            <div className="relative mx-auto flex aspect-square w-full max-w-sm items-center justify-center max-md:order-2 max-md:mt-6 max-md:mx-0 max-md:aspect-auto max-md:max-w-none max-md:justify-start max-md:gap-3 touch:max-w-[min(24rem,calc(100svh-8rem))] short:self-start">
-              <div className="absolute inset-6 rounded-full bg-violet/25 blur-3xl max-md:hidden" />
-              <NeonCube className="neon-home max-md:hidden" />
+            {/* Maily: in the card's corner on wide screens, beside the actions on phones. */}
+            <div className="mt-6 flex items-center gap-3 md:absolute md:top-8 md:right-8 md:mt-0 md:flex-col">
               <button
                 type="button"
                 onClick={() => start('blank', true)}
                 disabled={!!busy}
                 aria-label="Parler à Maily : crée un module vide et ouvre son chat"
-                className="relative shrink-0 rounded-[28%] transition max-md:size-[5.5rem] hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan active:scale-95 disabled:opacity-60 motion-reduce:transition-none motion-reduce:hover:scale-100"
+                className="shrink-0 rounded-[28%] transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan active:scale-95 disabled:opacity-60 motion-reduce:transition-none motion-reduce:hover:scale-100"
               >
-                <Maily size={260} mood="happy" decorative className="touch:size-[min(260px,calc(100svh-11rem))] max-md:size-full" />
+                <Maily size={190} mood="happy" decorative className="max-md:size-24" />
               </button>
-              <p className="absolute -bottom-2 left-1/2 w-max max-w-full -translate-x-1/2 rounded-full border border-line bg-night/90 px-4 py-1.5 text-sm max-md:static max-md:w-auto max-md:translate-x-0 max-md:rounded-2xl max-md:rounded-bl-sm max-md:px-3.5 max-md:py-2 max-md:text-sm">
-                Salut, moi c'est <span className="font-semibold text-cyan">Maily</span> {season ? SEASONS[season].emoji : '👋'} <span className="text-mute max-md:block">Touche-moi pour discuter</span>
+              <p className="rounded-full border border-pink/40 bg-pink/5 px-3 py-1 text-sm text-[#ff7ab8]">
+                Je t'aide ? {season ? SEASONS[season].emoji : '👋'}
               </p>
             </div>
           </div>
+          <AccountGlance modules={modules.length} />
         </section>
 
-        <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+        <section id="mes-modules" className="scroll-mt-24">
+          <h2 className="font-display text-2xl font-semibold">Mes modules</h2>
+          <FreeQuotaBanner count={modules.length} />
+          {modules.length === 0 ? (
+            <div className="mt-5 flex items-center gap-4 rounded-xl border border-dashed border-line p-6 text-mute">
+              <Maily size={56} mood="thinking" decorative />
+              <p>
+                Aucun module pour l'instant. Touche « Nouveau module », pars d'un modèle plus bas, ou touche « Parler à Maily » et décris ce que tu
+                veux : ton premier module apparaîtra ici, enregistré sur ton compte.
+              </p>
+            </div>
+          ) : (
+            <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+              {modules.map((m) => (
+                <li key={m.id} className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-space transition hover:border-pink">
+                  {/* The thumbnail (an iframe) sits beside the link covering it: an iframe may not be inside a link. */}
+                  <div className="relative block h-56 overflow-hidden border-b border-line bg-white max-sm:h-32">
+                    <div aria-hidden>
+                      <EmailFrame html={previewEmail(m.tree, m.name)} width={m.tree.width + 40} maxHeight={900} title={`Vignette de ${m.name}`} />
+                    </div>
+                    <span className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent" />
+                    <Link to="/editor/$moduleId" params={{ moduleId: m.id }} aria-label={`Ouvrir ${m.name}`} tabIndex={-1} className="absolute inset-0" />
+                  </div>
+                  <div className="flex items-center gap-2 px-4 py-3 max-sm:flex-wrap max-sm:gap-x-1 max-sm:gap-y-0 max-sm:px-3 max-sm:py-2">
+                    <Link to="/editor/$moduleId" params={{ moduleId: m.id }} className="min-w-0 flex-1 max-sm:basis-full">
+                      <p className="truncate font-semibold max-sm:text-sm">{m.name}</p>
+                      <p className="truncate text-xs text-mute max-sm:text-[11px]">
+                        {countBlocks(m.tree)} éléments · modifié le{' '}
+                        {new Date(m.updatedAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}
+                      </p>
+                    </Link>
+                    <Link
+                      to="/apercu/$moduleId"
+                      params={{ moduleId: m.id }}
+                      title="Aperçu du module"
+                      aria-label={`Aperçu de ${m.name}`}
+                      className="rounded-md p-2 text-mute hover:bg-cyan/10 hover:text-cyan"
+                    >
+                      <Eye className="size-4" />
+                    </Link>
+                    <button
+                      onClick={() => remove(m.id, m.name)}
+                      disabled={busy === m.id}
+                      aria-label={`Supprimer ${m.name}`}
+                      className="rounded-md p-2 text-mute hover:bg-pink/10 hover:text-pink"
+                    >
+                      {busy === m.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+
+        <section aria-label="Ce que fait l'outil" className="mt-16 grid grid-cols-2 gap-3 max-sm:mt-12 sm:gap-4 lg:grid-cols-5">
           {FEATURES.map((f) => (
             <div key={f.title} className="rounded-xl border border-line bg-night/70 p-5 max-sm:p-3.5 max-lg:[&:last-child:nth-child(odd)]:col-span-2">
               <f.icon className="mb-3 size-5 text-cyan max-sm:mb-2" />
@@ -349,61 +379,6 @@ function Library() {
           </div>
         </section>
 
-        <section id="mes-modules" className="mt-20 scroll-mt-24 max-sm:mt-12">
-          <h2 className="font-display text-2xl font-semibold">Mes modules</h2>
-          <FreeQuotaBanner count={modules.length} />
-          {modules.length === 0 ? (
-            <div className="mt-5 flex items-center gap-4 rounded-xl border border-dashed border-line p-6 text-mute">
-              <Maily size={56} mood="thinking" decorative />
-              <p>
-                Aucun module pour l'instant. Choisis un modèle ci-dessus, ou touche « Parler à Maily » et décris ce que tu
-                veux : ton premier module apparaîtra ici, enregistré sur ton compte.
-              </p>
-            </div>
-          ) : (
-            <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-              {modules.map((m) => (
-                <li key={m.id} className="group flex flex-col overflow-hidden rounded-xl border border-line bg-night/70 transition hover:border-pink">
-                  {/* The thumbnail (an iframe) sits beside the link covering it: an iframe may not be inside a link. */}
-                  <div className="relative block h-56 overflow-hidden border-b border-line bg-white max-sm:h-32">
-                    <div aria-hidden>
-                      <EmailFrame html={previewEmail(m.tree, m.name)} width={m.tree.width + 40} maxHeight={900} title={`Vignette de ${m.name}`} />
-                    </div>
-                    <span className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent" />
-                    <Link to="/editor/$moduleId" params={{ moduleId: m.id }} aria-label={`Ouvrir ${m.name}`} tabIndex={-1} className="absolute inset-0" />
-                  </div>
-                  <div className="flex items-center gap-2 px-4 py-3 max-sm:flex-wrap max-sm:gap-x-1 max-sm:gap-y-0 max-sm:px-3 max-sm:py-2">
-                    <Link to="/editor/$moduleId" params={{ moduleId: m.id }} className="min-w-0 flex-1 max-sm:basis-full">
-                      <p className="truncate font-semibold max-sm:text-sm">{m.name}</p>
-                      <p className="truncate text-xs text-mute max-sm:text-[11px]">
-                        {countBlocks(m.tree)} éléments · modifié le{' '}
-                        {new Date(m.updatedAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}
-                      </p>
-                    </Link>
-                    <Link
-                      to="/apercu/$moduleId"
-                      params={{ moduleId: m.id }}
-                      title="Aperçu du module"
-                      aria-label={`Aperçu de ${m.name}`}
-                      className="rounded-md p-2 text-mute hover:bg-cyan/10 hover:text-cyan"
-                    >
-                      <Eye className="size-4" />
-                    </Link>
-                    <button
-                      onClick={() => remove(m.id, m.name)}
-                      disabled={busy === m.id}
-                      aria-label={`Supprimer ${m.name}`}
-                      className="rounded-md p-2 text-mute hover:bg-pink/10 hover:text-pink"
-                    >
-                      {busy === m.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
         <MyBlocksSection />
 
         <ImportCheck modules={modules} />
@@ -429,6 +404,54 @@ function Library() {
           <ByLzg />
         </span>
       </footer>
+    </div>
+  )
+}
+
+// Greeting of the hero by the time of day (no name: nothing personal on screen).
+function greeting(): string {
+  const h = new Date().getHours()
+  return h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour'
+}
+
+// The account at a glance beside the hero: modules, saved blocks, connected platforms.
+function AccountGlance({ modules }: { modules: number }) {
+  const blocks = useCustomBlocks()
+  const [platforms, setPlatforms] = useState<string[] | null>(null)
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return
+    integrationsOverview()
+      .then((o) => setPlatforms([...(o.hubspot ? ['HubSpot'] : []), ...o.platforms.filter((p) => p.connected).map((p) => p.label)]))
+      .catch(() => setPlatforms(null))
+  }, [])
+  const tile = 'rounded-2xl border border-line bg-space p-5'
+  return (
+    <div className="grid auto-rows-min grid-cols-2 content-start gap-3 max-lg:order-last">
+      <a href="#mes-modules" className={`${tile} hover:border-cyan`}>
+        <span className="block text-xs text-mute">Modules</span>
+        <span className="mt-1 block font-display text-3xl font-semibold">{modules}</span>
+      </a>
+      <a href="#mes-blocs" className={`${tile} hover:border-cyan`}>
+        <span className="block text-xs text-mute">Mes blocs</span>
+        <span className="mt-1 block font-display text-3xl font-semibold">{blocks.length}</span>
+      </a>
+      <div className={`${tile} col-span-2`}>
+        <p className="flex items-center gap-1.5 text-xs text-mute">
+          <Plug className="size-3.5" aria-hidden /> Plateformes connectées
+        </p>
+        <ul className="mt-3 flex flex-wrap gap-2 text-xs">
+          {(platforms ?? []).map((p) => (
+            <li key={p} className="rounded-full border border-cyan/50 px-2.5 py-1 text-cyan">
+              {p}
+            </li>
+          ))}
+          <li>
+            <Link to="/compte" hash="connexions" className="inline-flex rounded-full border border-dashed border-line px-2.5 py-1 text-mute hover:border-cyan hover:text-white">
+              + Ajouter
+            </Link>
+          </li>
+        </ul>
+      </div>
     </div>
   )
 }

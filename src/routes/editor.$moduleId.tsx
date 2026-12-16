@@ -30,7 +30,7 @@ import {
   Wand2,
 } from 'lucide-react'
 
-import { NeonLogo } from '@/components/Maily'
+import { Maily, NeonLogo } from '@/components/Maily'
 import { OPEN_MAILY_EVENT } from '@/components/OfflineManager'
 import { CodeEditor } from '@/components/editor/CodeEditor'
 import { ValidatorPanel } from '@/components/editor/ValidatorPanel'
@@ -680,8 +680,8 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
   const vis = (k: Pane, desktop: boolean) =>
     `${pane === k ? 'flex' : 'hidden'} ${desktop ? 'lg:flex' : 'lg:hidden'} ${k === 'preview' ? 'land:flex' : `land:order-last land:flex-none land:border-l land:border-line ${k === 'code' ? 'land:w-[60%]' : 'land:w-[min(50%,27rem)]'}`}`
   const tabBtn = (active: boolean) =>
-    `flex flex-1 items-center justify-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold ${
-      active ? 'border-pink text-white' : 'border-transparent text-mute hover:text-white'
+    `flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold ${
+      active ? 'bg-panel text-white' : 'text-mute hover:text-white'
     }`
   // Interpreted tree for the preview; `forced` = options switched on only to
   // show content they would otherwise hide entirely.
@@ -710,6 +710,12 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
           <NeonLogo size={28} />
         </Link>
         <h1 className="sr-only">Éditeur · {name || 'Module sans nom'}</h1>
+        <Link to="/" className="hidden shrink-0 text-sm text-mute hover:text-white lg:inline">
+          Mes modules
+        </Link>
+        <span aria-hidden className="hidden text-mute lg:inline">
+          /
+        </span>
         <input
           value={name}
           onChange={(e) => {
@@ -721,7 +727,7 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
         />
         <span className="flex shrink-0 items-center gap-1 text-xs text-mute" aria-live="polite">
           {save === 'saving' && <><Loader2 className="size-3.5 animate-spin" /> <span className="hidden md:inline">Sauvegarde…</span></>}
-          {save === 'saved' && <><Check className="size-3.5 text-cyan" /> <span className="hidden md:inline">Sauvegardé</span></>}
+          {save === 'saved' && <><span className="size-1.5 rounded-full bg-[#7ee2a8]" /> <span className="hidden text-[#7ee2a8] md:inline">Enregistré</span></>}
           {save === 'local' && <><CloudOff className="size-3.5 text-cyan" /> <span className="hidden md:inline" title="Enregistré sur cet appareil, envoyé dès que la connexion revient">Enregistré localement</span></>}
           {save === 'conflict' && (
             <span className="flex items-center gap-1 text-pink">
@@ -751,7 +757,7 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
             <Redo2 className="size-4" />
           </button>
         </div>
-        <div className="hidden shrink-0 rounded-md border border-line p-0.5 sm:flex">
+        <div className="hidden shrink-0 rounded-md border border-line p-0.5 sm:flex lg:hidden">
           {[
             { m: false, icon: Monitor, label: 'Bureau' },
             { m: true, icon: Smartphone, label: 'Mobile' },
@@ -767,7 +773,6 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
             </button>
           ))}
         </div>
-        <ContactSwitch tree={tree} contact={contact} onChange={setContact} className="ml-1 hidden lg:block" />
         <button
           onClick={() => setVmlOpen((v) => !v)}
           title="Volet VML pour Outlook, structure en direct"
@@ -826,18 +831,39 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
       <div className={`flex min-h-0 flex-1 flex-col [@media(max-height:500px)]:flex-row land:row-start-2 ${typing ? 'land:col-span-2 land:col-start-1' : 'land:col-start-2'}`}>
         <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${vmlOpen ? 'land:hidden' : ''}`}>
           <div className="flex min-h-0 flex-1">
+            {/* Desktop: a rail of tools (Structure, Champs, Maily) beside their panel. */}
+            <nav aria-label="Outils" className="hidden w-16 shrink-0 flex-col items-center gap-1.5 border-r border-line bg-space py-3 lg:flex">
+              {(
+                [
+                  { k: 'structure', icon: Layers, label: 'Structure' },
+                  { k: 'fields', icon: ListChecks, label: 'Champs' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.k}
+                  type="button"
+                  onClick={() => setLeftTab(t.k)}
+                  aria-pressed={leftTab === t.k}
+                  title={t.label}
+                  className={`flex size-11 flex-col items-center justify-center rounded-xl ${leftTab === t.k ? 'bg-cyan/10 text-cyan' : 'text-mute hover:bg-white/5 hover:text-white'}`}
+                >
+                  <t.icon className="size-5" />
+                  <span className="sr-only">{t.label}</span>
+                </button>
+              ))}
+              <span className="flex-1" />
+              <button
+                type="button"
+                onClick={() => setLeftTab('maily')}
+                aria-pressed={leftTab === 'maily'}
+                title="Maily"
+                className={`flex size-12 items-center justify-center rounded-full border ${leftTab === 'maily' ? 'border-pink bg-pink/15 shadow-[0_0_14px_rgba(255,45,149,.35)]' : 'border-pink/40 bg-pink/5 hover:bg-pink/10'}`}
+              >
+                <Maily size={38} bob={false} decorative />
+                <span className="sr-only">Maily</span>
+              </button>
+            </nav>
             <aside aria-label="Structure, champs et Maily" className="flex min-h-0 w-full flex-col border-line max-lg:contents lg:w-72 lg:shrink-0 lg:border-r xl:w-80 tablet:!w-60">
-              <div className="hidden border-b border-line lg:flex">
-                <button className={tabBtn(leftTab === 'structure')} onClick={() => setLeftTab('structure')}>
-                  <Layers className="size-3.5" /> Structure
-                </button>
-                <button className={tabBtn(leftTab === 'fields')} onClick={() => setLeftTab('fields')}>
-                  <ListChecks className="size-3.5" /> Champs
-                </button>
-                <button className={tabBtn(leftTab === 'maily')} onClick={() => setLeftTab('maily')}>
-                  <Sparkles className="size-3.5" /> Maily
-                </button>
-              </div>
               <div className={`${vis('structure', leftTab === 'structure')} min-h-0 w-full flex-1 flex-col bg-space ${showSelectionBar ? 'max-lg:pb-20' : ''}`}>
                 <Structure {...treeProps} storageKey={initial.id} />
               </div>
@@ -851,7 +877,28 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
               </div>
             </aside>
 
-            <main id="contenu" className={`${vis('preview', true)} neon-grid min-h-0 min-w-0 flex-1 flex-col`}>
+            <main id="contenu" className={`${vis('preview', true)} min-h-0 min-w-0 flex-1 flex-col bg-[radial-gradient(circle_at_50%_0,#14142a_0,#07070d_60%)]`}>
+              <div className="hidden flex-wrap items-center gap-2 border-b border-line px-4 py-2 lg:flex">
+                <div role="group" aria-label="Format de l'aperçu" className="inline-flex overflow-hidden rounded-lg border border-line">
+                  {[
+                    { m: false, icon: Monitor, label: 'Ordinateur' },
+                    { m: true, icon: Smartphone, label: 'Mobile' },
+                  ].map((v) => (
+                    <button
+                      key={v.label}
+                      type="button"
+                      onClick={() => setMobile(v.m)}
+                      aria-pressed={mobile === v.m}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${mobile === v.m ? 'bg-panel text-white' : 'text-mute hover:text-white'}`}
+                    >
+                      <v.icon className="size-3.5" /> {v.label}
+                    </button>
+                  ))}
+                </div>
+                <ContactSwitch tree={tree} contact={contact} onChange={setContact} />
+                <span className="flex-1" />
+                {!mobile && <span className="font-mono text-xs text-mute">{tree.width} px</span>}
+              </div>
               <div className={`min-h-0 flex-1 overflow-auto overscroll-contain p-3 sm:p-6 tablet:!p-3 ${showSelectionBar ? 'max-lg:pb-24' : ''}`}>
                 {forced.length > 0 && (
                   <p role="status" className="mx-auto mb-3 max-w-[600px] rounded-lg border border-violet/50 bg-violet/10 px-3 py-2 text-xs text-[#e3a6ff]">
@@ -884,7 +931,7 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
             </main>
 
             <aside aria-label="Réglages et code" className="flex min-h-0 w-full flex-col border-line max-lg:contents lg:w-[400px] lg:shrink-0 lg:border-l xl:w-[460px] tablet:!w-80">
-              <div className="hidden border-b border-line lg:flex">
+              <div className="hidden gap-1 border-b border-line p-2 lg:flex">
                 <button className={tabBtn(rightTab === 'inspector')} onClick={() => setRightTab('inspector')}>
                   <Settings2 className="size-3.5" /> Réglages
                 </button>
@@ -1029,7 +1076,7 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
           >
             {pane === t.k && <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-pink-fill shadow-[0_0_10px_#ff2d95] land:inset-x-auto land:inset-y-2 land:left-0 land:h-auto land:w-0.5" />}
             <span className={`relative rounded-full px-2.5 py-0.5 ${pane === t.k ? 'bg-pink/15 text-pink' : ''}`}>
-              <t.icon className="size-5" />
+              {t.k === 'maily' ? <Maily size={30} bob={false} decorative className="-my-1" /> : <t.icon className="size-5" />}
               {t.dot && <span className={`absolute top-0 right-2 size-1.5 rounded-full ${t.k === 'code' ? 'bg-pink-fill' : 'bg-cyan'}`} />}
             </span>
             {t.label}

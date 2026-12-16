@@ -7,6 +7,7 @@ import { nativeOf } from '@/lib/native'
 import type { ModuleTree } from '@/lib/types'
 import { integrationsOverview, notifyExport, publishToHubspot, publishToPlatform } from '@/server/integrations.functions'
 import { genericHtml } from '@/lib/platform-html'
+import { exportDifferences } from '@/lib/export-check'
 import type { PlatformKind } from '@/lib/platform-html'
 
 const slug = (s: string) =>
@@ -132,8 +133,9 @@ export function ExportDialog({
                 l’onglet Code) : recolle-le tel quel dans {native.platform}.
               </p>
             )}
+            <SameEverywhere tree={tree} name={name} />
             <p className="mt-1 text-sm text-mute land:hidden">
-              <code className="font-mono text-cyan">page.html</code> contient le rendu complet, prêt pour un email ou une page web.
+              <code className="font-mono text-cyan">page.html</code> contient l’e-mail fini, prêt pour n’importe quel outil ou une page web.
               Les fichiers <code className="font-mono text-cyan">module.html</code>, <code className="font-mono text-cyan">fields.json</code> et{' '}
               <code className="font-mono text-cyan">meta.json</code> forment un module réutilisable dont les textes, boutons et images
               deviennent des champs éditables.
@@ -191,6 +193,11 @@ export function ExportDialog({
               {publishing === p.kind ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />} Publier dans {p.label}
             </button>
           ))}
+          {moduleId && (
+            <a href="/compte#connexions" className="shrink-0 whitespace-nowrap text-xs text-cyan hover:underline">
+              Connecter une plateforme
+            </a>
+          )}
         </div>
         {published && (
           <p role={published.ok ? 'status' : 'alert'} className={`border-b border-line px-4 py-2 text-xs ${published.ok ? 'text-cyan' : 'text-pink'}`}>
@@ -200,5 +207,29 @@ export function ExportDialog({
         <pre tabIndex={0} role="region" aria-label={`Contenu de ${active}`} className="min-h-0 flex-1 overflow-auto bg-void p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all text-[#d9d9ec]">{files[active]}</pre>
       </div>
     </div>
+  )
+}
+
+// « Même rendu partout »: the preview against every export (HubSpot module,
+// page.html, each other platform), worked out once when the dialog opens.
+function SameEverywhere({ tree, name }: { tree: ModuleTree; name: string }) {
+  const differ = useMemo(() => {
+    try {
+      return exportDifferences(tree, name)
+    } catch {
+      return null
+    }
+    // Once per opening: the dialog shows the module as it was opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  if (differ === null) return null
+  return differ.length === 0 ? (
+    <p role="status" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#7ee2a8]/35 bg-[#7ee2a8]/5 px-2.5 py-1 text-xs text-[#7ee2a8] land:hidden">
+      <Check className="size-3.5" aria-hidden /> Même rendu partout : textes, images et liens vérifiés dans les 9 exports.
+    </p>
+  ) : (
+    <p role="status" className="mt-2 rounded-lg border border-pink/40 bg-pink/10 px-2.5 py-1 text-xs text-pink land:hidden">
+      Rendu différent de l’aperçu dans : {differ.join(', ')}. Dis-le à Maily ou signale-le via « Laisser un commentaire ».
+    </p>
   )
 }
