@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy, Download, Loader2, UploadCloud, X } from 'lucide-react'
 
-import { standaloneEmail, treeToHubSpot } from '@/lib/hubl'
+import { treeToHubSpot } from '@/lib/hubl'
 import { useEscape } from '@/hooks/use-escape'
 import { nativeOf } from '@/lib/native'
 import type { ModuleTree } from '@/lib/types'
 import { integrationsOverview, notifyExport, publishToHubspot, publishToPlatform } from '@/server/integrations.functions'
+import { genericHtml } from '@/lib/platform-html'
 import type { PlatformKind } from '@/lib/platform-html'
 
 const slug = (s: string) =>
@@ -84,7 +85,7 @@ export function ExportDialog({
   // Code imported from another tool (Mailchimp, Brevo, MJML…): its original file comes first, unchanged.
   const native = useMemo(() => nativeOf(tree), [tree])
   const files = useMemo<Record<string, string>>(
-    () => ({ ...(native ? { [native.file]: native.source } : {}), 'page.html': standaloneEmail(tree, name), ...treeToHubSpot(tree, name) }),
+    () => ({ ...(native ? { [native.file]: native.source } : {}), 'page.html': genericHtml(tree, name), ...treeToHubSpot(tree, name) }),
     [tree, name, native],
   )
   // module.js only when the module has JavaScript (web pages).

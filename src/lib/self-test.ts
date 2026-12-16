@@ -5,6 +5,7 @@
 // - the OPEN MODULE (what an e-mail client will do with it: images, links,
 //   contrast, Outlook, fields) and the LIBRARY (gaps, duplicates).
 // Each test is isolated: one failure never stops the others.
+import { exportDifferences } from './export-check'
 import { auditModule, contrast } from './clients'
 import { collectFields } from './fields'
 import { codeToTree, previewEmail, treeToCode, treeToHubSpot } from './hubl'
@@ -72,6 +73,9 @@ export function engineOn(t: ModuleTree, label: string) {
   }
   const html = previewEmail(t, label)
   if (!/<html/i.test(html) || html.length < 200) problems.push('aperçu vide')
+  // Same texts, images and links in every export as in the preview.
+  const differ = exportDifferences(t, label)
+  if (differ.length) problems.push(`export différent de l’aperçu : ${differ.join(', ')}`)
   return problems
 }
 

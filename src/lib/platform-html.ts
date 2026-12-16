@@ -84,3 +84,13 @@ export function platformHtml(tree: ModuleTree, name: string, kind: PlatformKind)
   const body = /<body>([\s\S]*)<\/body>/.exec(html)?.[1] ?? html
   return `${style.trim() ? `<style>${style}</style>\n` : ''}${body.trim()}\n`
 }
+
+/**
+ * page.html of the export: the module as a finished e-mail / web page, for any
+ * tool. The logic is resolved with the field values, the recipient is unknown
+ * (texts fall back to their defaults: no personal data, not even the signed-in
+ * person's name) and system links stay `#` to be set in the destination tool.
+ */
+export function genericHtml(tree: ModuleTree, name: string): string {
+  return standaloneEmail(interpretTree(tree, previewScope(tree, 'unknown')), name)
+}
