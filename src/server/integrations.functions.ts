@@ -273,5 +273,14 @@ export const notifyExport = createServerFn({ method: 'POST' })
     if (!mod) return { ok: false }
     const { emit, moduleRef } = await import('@/server/webhooks.server')
     await emit(user.id, 'module.exporte', { ...moduleRef(origin(), mod), maniere: data.how })
+    const { recordStatus } = await import('@/server/module-status.server')
+    await recordStatus(user.id, mod.id, { exported: true })
     return { ok: true }
   })
+
+/** Last export / publication of each module of the account (home cards). */
+export const moduleStatuses = createServerFn({ method: 'GET' }).handler(async () => {
+  const user = await requireUser()
+  const { readStatuses } = await import('@/server/module-status.server')
+  return readStatuses(user.id)
+})

@@ -9,6 +9,7 @@ import { open } from '@/server/secrets.server'
 import { emit, moduleRef } from '@/server/webhooks.server'
 import { exportOf, prepareDom, withDom } from '@/server/mcp/engine.server'
 import { platformHtml } from '@/lib/platform-html'
+import { recordStatus } from '@/server/module-status.server'
 import type { PlatformKind } from '@/lib/platform-html'
 import type { ModuleTree } from '@/lib/types'
 
@@ -31,6 +32,7 @@ export async function publishFor(userId: string, moduleId: string, origin: strin
   const path = await client.publishModule(folder, mod.name, files, draft ? 'draft' : 'published')
   await db.update(integrations).set({ lastUsedAt: new Date() }).where(eq(integrations.id, row.id))
   await emit(userId, 'module.publie', { ...moduleRef(origin, mod), plateforme: 'hubspot', chemin: path, brouillon: draft })
+  if (!draft) await recordStatus(userId, moduleId, { publishedTo: 'HubSpot' })
   return { path, account: row.account, name: mod.name }
 }
 
@@ -56,5 +58,6 @@ export async function publishPlatformFor(userId: string, kind: PlatformKind, mod
     .set({ lastUsedAt: new Date(), settings: { ...settings, published } })
     .where(and(eq(integrations.id, row.id), eq(integrations.userId, userId)))
   await emit(userId, 'module.publie', { ...moduleRef(origin, mod), plateforme: kind, identifiant: id })
+  await recordStatus(userId, moduleId, { publishedTo: def.label })
   return { id, label: def.label, target: def.target, updated: before === id }
 }

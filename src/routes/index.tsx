@@ -11,7 +11,8 @@ import { ByLzg, LegalLink } from '@/components/LegalLink'
 import { EmailFrame } from '@/components/EmailFrame'
 import { Maily } from '@/components/Maily'
 import { FreeQuotaBanner } from '@/components/PlanDemo'
-import { integrationsOverview } from '@/server/integrations.functions'
+import { integrationsOverview, moduleStatuses } from '@/server/integrations.functions'
+import type { ModuleStatus, StatusMap } from '@/server/module-status.server'
 import { previewEmail } from '@/lib/hubl'
 import { KOFI_URL } from '@/lib/links'
 import { SEASONS, useSeason } from '@/lib/seasons'
@@ -101,6 +102,14 @@ function Library() {
   }, [loaded])
   const navigate = useNavigate()
   const router = useRouter()
+  // Last export / publication of each module (chips on the cards), online only.
+  const [statuses, setStatuses] = useState<StatusMap>({})
+  useEffect(() => {
+    if (!navigator.onLine) return
+    moduleStatuses()
+      .then(setStatuses)
+      .catch(() => {})
+  }, [])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   // « Premiers pas »: shown until hidden (choice kept on the account). Undecided
@@ -260,6 +269,7 @@ function Library() {
                         {countBlocks(m.tree)} éléments · modifié le{' '}
                         {new Date(m.updatedAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}
                       </p>
+                      <StatusChip status={statuses[m.id]} />
                     </Link>
                     <Link
                       to="/apercu/$moduleId"
@@ -405,6 +415,21 @@ function Library() {
         </span>
       </footer>
     </div>
+  )
+}
+
+// « Publié · HubSpot » / « Exporté » under a module card: the latest of the two.
+function StatusChip({ status }: { status?: ModuleStatus }) {
+  if (!status) return null
+  const pub = status.published
+  const showPub = pub && (!status.exported || pub.at >= status.exported)
+  const at = showPub ? pub!.at : status.exported
+  if (!at) return null
+  const when = new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+  return (
+    <span className="mt-1 inline-flex max-w-full items-center gap-1 truncate rounded-full border border-cyan/45 px-2 py-0.5 text-[11px] text-cyan" title={`${showPub ? `Publié dans ${pub!.to}` : 'Exporté'} le ${when}`}>
+      {showPub ? `Publié · ${pub!.to}` : 'Exporté'}
+    </span>
   )
 }
 

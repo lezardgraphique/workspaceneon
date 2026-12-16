@@ -39,6 +39,7 @@ export const deleteAccount = createServerFn({ method: 'POST' })
     await deleteBlobs('files', (k) => tagOf(k) === tag || (legacy && !tagOf(k)), legacy ? undefined : `${tag}_`)
     await getStore('files-meta').delete(await usageKey(user)).catch(() => {})
     await deleteBlobs('offline-models', () => true, `u/${user.id}/`).catch(() => 0)
+    await (await import('@/server/module-status.server')).forgetStatuses(user.id)
 
     // Every row of the account (versions included: nothing to bring back).
     await db.delete(modules).where(eq(modules.userId, user.id))
