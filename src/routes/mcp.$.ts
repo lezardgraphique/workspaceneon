@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { tokenOwner } from '@/server/api-tokens.server'
-import { callTool, toolList } from '@/server/mcp/tools.server'
 
 // MCP server (Model Context Protocol, « Streamable HTTP » transport, stateless:
 // one JSON-RPC exchange per POST, answered as JSON, no session, no stream).
@@ -50,6 +49,7 @@ function tokenOf(request: Request, splat: string): string {
 }
 
 async function answer(msg: RpcMessage, ctx: { userId: string; origin: string }) {
+  const { callTool, toolList } = await import('@/server/mcp/tools.server')
   const { id, method, params } = msg
   switch (method) {
     case 'initialize': {
