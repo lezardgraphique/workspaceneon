@@ -1,5 +1,6 @@
 # Neon Sandbox Pro
 
+[![Fait avec ❤️ & néon](https://img.shields.io/badge/Fait_avec-%E2%9D%A4%EF%B8%8F_%26_n%C3%A9on-FF2D95?style=flat-square&labelColor=0D0221)](https://github.com/lezardgraphique)
 [![Soutenir sur Ko-fi](https://img.shields.io/badge/Ko--fi-Soutenir-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/thomaslzg75)
 [![Sécurité](https://github.com/lezardgraphique/workspaceneon/actions/workflows/securite.yml/badge.svg)](https://github.com/lezardgraphique/workspaceneon/actions/workflows/securite.yml)
 

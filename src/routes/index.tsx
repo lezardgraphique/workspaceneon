@@ -411,6 +411,12 @@ function Library() {
           <span className="mx-2" aria-hidden>
             ·
           </span>
+          <span>
+            Fait avec ❤️ & néon
+          </span>
+          <span className="mx-2" aria-hidden>
+            ·
+          </span>
           <ByLzg />
         </span>
       </footer>
