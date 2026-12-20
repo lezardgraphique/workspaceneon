@@ -122,15 +122,15 @@ function renderBlock(b: Block, ctx: Ctx, d: number, font: string, avail: number)
     case 'heading': {
       // Content that holds a variable stays in place: it is not a field of its own.
       const content = ctx.isField(b) ? `{{ module.${ctx.field(b, '', '', 'text', b.text)} }}` : escKeep(b.text)
-      return `${p}<h${b.level}${ctx.attrs({ neon: 'heading', ...ctx.fieldAttrs(b), align: b.align, color: b.color, size: b.size, ...(b.lineHeight != null ? { lh: b.lineHeight } : {}), ...(b.weight != null ? { weight: b.weight } : {}), ...(b.letterSpacing ? { ls: b.letterSpacing } : {}), ...(b.fixed ? { fixed: 1 } : {}), ...spacingAttrs(b), ...olAttr(b.outlook) })}${classAttr(hideClass(b.hide))} style="${hideStyle(b.hide)}${marginCss(sp.t, sp.b, sp.l, sp.r)}font-family:${esc(font)};font-size:${b.size}px;line-height:${headingLine(b)};font-weight:${headingWeight(b)};${b.letterSpacing ? `letter-spacing:${b.letterSpacing}px;` : ''}color:${escAttrKeep(b.color)};text-align:${b.align};${olStyle(b.outlook, { line: true })}">${content}</h${b.level}>`
+      return `${p}<h${b.level}${ctx.attrs({ neon: 'heading', ...ctx.fieldAttrs(b), align: b.align, color: b.color, size: b.size, ...(b.lineHeight != null ? { lh: b.lineHeight } : {}), ...(b.weight != null ? { weight: b.weight } : {}), ...(b.letterSpacing ? { ls: b.letterSpacing } : {}), ...(b.fixed ? { fixed: 1 } : {}), ...spacingAttrs(b), ...olAttr(b.outlook) })}${classAttr(hideClass(b.hide))} style="${hideStyle(b.hide)}${marginCss(sp.t, sp.b, sp.l, sp.r)}font-family:${esc(font)};font-size:${b.size}px;line-height:${headingLine(b)};font-weight:${headingWeight(b)};${b.letterSpacing ? `letter-spacing:${b.letterSpacing}px;` : ''}color:${escAttrKeep(b.color).replace(/"/g, '&quot;')};text-align:${b.align};${olStyle(b.outlook, { line: true })}">${content}</h${b.level}>`
     }
     case 'text': {
       const content = ctx.isField(b) ? `{{ module.${ctx.field(b, '', '', 'richtext', b.html)} }}` : b.html
-      return `${p}<div${ctx.attrs({ neon: 'text', ...ctx.fieldAttrs(b), align: b.align, color: b.color, size: b.size, ...(b.lineHeight != null ? { lh: b.lineHeight } : {}), ...(b.letterSpacing ? { ls: b.letterSpacing } : {}), ...(b.fixed ? { fixed: 1 } : {}), ...spacingAttrs(b), ...olAttr(b.outlook) })}${classAttr(hideClass(b.hide))} style="${hideStyle(b.hide)}${marginCss(sp.t, sp.b, sp.l, sp.r)}font-family:${esc(font)};font-size:${b.size}px;line-height:${textLine(b)};${b.letterSpacing ? `letter-spacing:${b.letterSpacing}px;` : ''}color:${escAttrKeep(b.color)};text-align:${b.align};${olStyle(b.outlook, { line: true })}">${content}</div>`
+      return `${p}<div${ctx.attrs({ neon: 'text', ...ctx.fieldAttrs(b), align: b.align, color: b.color, size: b.size, ...(b.lineHeight != null ? { lh: b.lineHeight } : {}), ...(b.letterSpacing ? { ls: b.letterSpacing } : {}), ...(b.fixed ? { fixed: 1 } : {}), ...spacingAttrs(b), ...olAttr(b.outlook) })}${classAttr(hideClass(b.hide))} style="${hideStyle(b.hide)}${marginCss(sp.t, sp.b, sp.l, sp.r)}font-family:${esc(font)};font-size:${b.size}px;line-height:${textLine(b)};${b.letterSpacing ? `letter-spacing:${b.letterSpacing}px;` : ''}color:${escAttrKeep(b.color).replace(/"/g, '&quot;')};text-align:${b.align};${olStyle(b.outlook, { line: true })}">${content}</div>`
     }
     case 'button': {
       // javascript:, data: and other schemes never reach the generated code.
-      let href = isSafeUrl(b.href) ? escAttrKeep(b.href) : '#'
+      let href = isSafeUrl(b.href) ? escAttrKeep(b.href).replace(/"/g, '&quot;') : '#'
       let label = escKeep(b.label)
       if (ctx.isField(b)) {
         if (!hasHubl(b.label)) label = `{{ module.${ctx.field(b, 'label', 'texte', 'text', b.label, b.field?.textName)} }}`
@@ -149,17 +149,17 @@ function renderBlock(b: Block, ctx: Ctx, d: number, font: string, avail: number)
       const bw = buttonBorder(b)
       const px = b.padX ?? 26
       const pad = b.height ? `padding:0 ${px}px;line-height:${b.height - 2 * bw}px;` : `padding:${b.padY ?? 12}px ${px}px;`
-      const border = bw ? `border:${bw}px solid ${escAttrKeep(buttonBorderColor(b))};` : ''
-      const link = `<a href="${href}" target="_blank" rel="noopener noreferrer" style="display:${b.fullWidth ? 'block;text-align:center' : 'inline-block'};${pad}background:${escAttrKeep(b.bg)};color:${escAttrKeep(b.color)};${border}border-radius:${b.radius}px;font-family:${esc(font)};font-size:${buttonFontSize(b)}px;font-weight:${buttonBold(b) ? 700 : 400};text-decoration:none;">${label}</a>`
+      const border = bw ? `border:${bw}px solid ${escAttrKeep(buttonBorderColor(b)).replace(/"/g, '&quot;')};` : ''
+      const link = `<a href="${href.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" style="display:${b.fullWidth ? 'block;text-align:center' : 'inline-block'};${pad}background:${escAttrKeep(b.bg).replace(/"/g, '&quot;')};color:${escAttrKeep(b.color).replace(/"/g, '&quot;')};${border}border-radius:${b.radius}px;font-family:${esc(font)};font-size:${buttonFontSize(b)}px;font-weight:${buttonBold(b) ? 700 : 400};text-decoration:none;">${label}</a>`
       // With VML on, Outlook for Windows gets a drawn shape (rounded, padded,
       // clickable); every other client keeps the plain link.
       const inner = ctx.vml
-        ? `${indent(msoOnly(vmlShape({ href, label, bg: escAttrKeep(b.bg), color: escAttrKeep(b.color), radius: b.radius, font: esc(font), width: b.fullWidth ? Math.round(avail) : (b.vmlWidth ?? buttonWidth(b.label, b)), height: outlookHeight(b), fontSize: buttonFontSize(b), bold: buttonBold(b), borderWidth: bw, borderColor: escAttrKeep(buttonBorderColor(b)) })), p + '  ')}
+        ? `${indent(msoOnly(vmlShape({ href, label, bg: escAttrKeep(b.bg).replace(/"/g, '&quot;'), color: escAttrKeep(b.color).replace(/"/g, '&quot;'), radius: b.radius, font: esc(font), width: b.fullWidth ? Math.round(avail) : (b.vmlWidth ?? buttonWidth(b.label, b)), height: outlookHeight(b), fontSize: buttonFontSize(b), bold: buttonBold(b), borderWidth: bw, borderColor: escAttrKeep(buttonBorderColor(b)).replace(/"/g, '&quot;') })), p + '  ')}
 ${indent(notMso(`  ${link}`), p + '  ')}`
         : b.msoCell
           ? (() => {
               // Outlook without VML: a coloured cell around the link (see msoCell).
-              const [open, close] = msoCell({ bg: escAttrKeep(b.bg), align: b.align, look: b.vmlHeight ? { ...b, height: b.vmlHeight } : b, width: b.fullWidth ? Math.round(avail) : b.vmlWidth, border })
+              const [open, close] = msoCell({ bg: escAttrKeep(b.bg).replace(/"/g, '&quot;'), align: b.align, look: b.vmlHeight ? { ...b, height: b.vmlHeight } : b, width: b.fullWidth ? Math.round(avail) : b.vmlWidth, border })
               return `${p}  ${open}\n${p}  ${link}\n${p}  ${close}`
             })()
           : `${p}  ${link}`
@@ -168,15 +168,15 @@ ${inner}
 ${p}</div>`
     }
     case 'image': {
-      let src = isSafeUrl(b.src, true) ? escAttrKeep(b.src) : ''
-      let alt = escAttrKeep(b.alt)
+      let src = isSafeUrl(b.src, true) ? escAttrKeep(b.src).replace(/"/g, '&quot;') : ''
+      let alt = escAttrKeep(b.alt).replace(/"/g, '&quot;')
       if (ctx.isField(b)) {
         const f = ctx.field(b, '', '', 'image', { src: b.src, alt: b.alt, loading: 'lazy' })
         src = `{{ module.${f}.src }}`
         alt = `{{ module.${f}.alt }}`
       }
       // Optional link (CTA image) and rounded corners.
-      let link = b.href && isSafeUrl(b.href) ? escAttrKeep(b.href) : ''
+      let link = b.href && isSafeUrl(b.href) ? escAttrKeep(b.href).replace(/"/g, '&quot;') : ''
       if (link && ctx.mode === 'hubspot' && !hasHubl(b.href!) && ctx.defs.has(b.id)) {
         const u = ctx.field(b, 'link', 'lien', 'link', { url: { content_id: null, type: 'EXTERNAL', href: b.href }, open_in_new_tab: true, no_follow: false })
         link = `{{ module.${u}.url.href }}`
@@ -187,7 +187,7 @@ ${p}  ${link ? `<a href="${link}" target="_blank" rel="noopener noreferrer" styl
 ${p}</div>`
     }
     case 'divider':
-      return `${p}<hr${ctx.attrs({ neon: 'divider', color: b.color, ...(b.thickness ? { thickness: b.thickness } : {}), ...(b.lineStyle && b.lineStyle !== 'solid' ? { style: b.lineStyle } : {}), ...(b.width && b.width < 100 ? { width: b.width } : {}), ...spacingAttrs(b), ...olAttr(b.outlook) })}${classAttr(hideClass(b.hide))} style="${hideStyle(b.hide)}border:0;border-top:${escAttrKeep(dividerLine(b))};${b.width && b.width < 100 ? `margin:${sp.t}px ${b.mr != null ? `${sp.r}px` : 'auto'} ${sp.b}px ${b.ml != null ? `${sp.l}px` : 'auto'};width:${b.width}%;` : marginCss(sp.t, sp.b, sp.l, sp.r)}${olStyle(b.outlook)}">`
+      return `${p}<hr${ctx.attrs({ neon: 'divider', color: b.color, ...(b.thickness ? { thickness: b.thickness } : {}), ...(b.lineStyle && b.lineStyle !== 'solid' ? { style: b.lineStyle } : {}), ...(b.width && b.width < 100 ? { width: b.width } : {}), ...spacingAttrs(b), ...olAttr(b.outlook) })}${classAttr(hideClass(b.hide))} style="${hideStyle(b.hide)}border:0;border-top:${escAttrKeep(dividerLine(b)).replace(/"/g, '&quot;')};${b.width && b.width < 100 ? `margin:${sp.t}px ${b.mr != null ? `${sp.r}px` : 'auto'} ${sp.b}px ${b.ml != null ? `${sp.l}px` : 'auto'};width:${b.width}%;` : marginCss(sp.t, sp.b, sp.l, sp.r)}${olStyle(b.outlook)}">`
     case 'spacer':
       return `${p}<div${ctx.attrs({ neon: 'spacer', height: b.height, ...(b.mobileHeight != null ? { 'mobile-height': b.mobileHeight } : {}), ...spacingAttrs(b), ...olAttr(b.outlook) })}${classAttr(hideClass(b.hide), b.mobileHeight != null ? `neon-mh-${b.mobileHeight}` : '')} style="${hideStyle(b.hide)}${hasSpacing(b) ? marginCss(sp.t, sp.b, sp.l, sp.r) : ''}height:${b.height}px;line-height:${b.height}px;font-size:0;${b.outlook?.h != null ? `mso-line-height-alt:${b.outlook.h}px;mso-line-height-rule:exactly;` : ''}${olStyle(b.outlook)}">&nbsp;</div>`
     case 'raw':
@@ -242,7 +242,7 @@ function renderSection(s: Section, ctx: Ctx, d: number, font: string, nested: bo
       if (vmlBg) {
         // The shape fills the whole cell; the padding becomes the text box's inset.
         const [t, r, b, l] = op != null ? [op, op, op, op] : [padT, right, padB, left]
-        const [open, close] = vmlBackground({ src: vmlBg, color: escAttrKeep(s.bg), width: Math.round(avail), inset: [t, r, b, l] })
+        const [open, close] = vmlBackground({ src: vmlBg, color: escAttrKeep(s.bg).replace(/"/g, '&quot;'), width: Math.round(avail), inset: [t, r, b, l] })
         return `${p}    <td${ctx.attrs({ neon: 'column' })} class="neon-col" width="${widths[i]}%" valign="${s.valign ?? 'top'}" style="padding:${padT}px ${right}px ${padB}px ${left}px;mso-padding-alt:0px;">
 ${indent(open, p + '      ')}
 ${blocks}
@@ -257,10 +257,10 @@ ${p}    </td>`
     .join('\n')
   const sp = spacingOf(s, nested)
   const margin = nested || s.mt != null || s.mb != null ? marginCss(sp.t, sp.b, sp.l, sp.r) : ''
-  const border = s.borderWidth ? `border:${s.borderWidth}px solid ${escAttrKeep(s.borderColor ?? '#e3e3ee')};` : ''
+  const border = s.borderWidth ? `border:${s.borderWidth}px solid ${escAttrKeep(s.borderColor ?? '#e3e3ee').replace(/"/g, '&quot;')};` : ''
   const img = safeBgImage(s.bgImage)
   // The colour stays first: Outlook (and anyone blocking images) shows it.
-  const bgImg = img ? `background-image:url('${escAttrKeep(img)}');background-size:cover;background-position:center;` : ''
+  const bgImg = img ? `background-image:url('${escAttrKeep(img).replace(/"/g, '&quot;')}');background-size:cover;background-position:center;` : ''
   return `${p}<table${ctx.attrs({
     neon: 'section',
     columns: s.columns,
@@ -283,7 +283,7 @@ ${p}    </td>`
     ...(s.name ? { name: s.name } : {}),
     ...spacingAttrs(s),
     ...olAttr(s.outlook),
-  })} class="${cls}" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${img ? ` background="${escAttrKeep(img)}"` : ''} style="${hideStyle(s.hide)}width:100%;background:${escAttrKeep(s.bg)};${bgImg}${border}border-radius:${s.radius}px;border-collapse:separate;${margin}${s.css ? `${s.css};` : ''}${olStyle(s.outlook)}">
+  })} class="${cls}" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${img ? ` background="${escAttrKeep(img).replace(/"/g, '&quot;')}"` : ''} style="${hideStyle(s.hide)}width:100%;background:${escAttrKeep(s.bg).replace(/"/g, '&quot;')};${bgImg}${border}border-radius:${s.radius}px;border-collapse:separate;${margin}${s.css ? `${s.css};` : ''}${olStyle(s.outlook)}">
 ${p}  <tr>
 ${cells}
 ${p}  </tr>
@@ -294,7 +294,7 @@ function renderModule(tree: ModuleTree, ctx: Ctx): string {
   const body = tree.sections.map((s) => renderSection(s, ctx, 3, tree.font, false, tree.width)).join('\n')
   // The conditional "ghost" table gives Outlook on Windows (which ignores
   // max-width) a fixed width; other clients skip it as a comment.
-  return `<div${ctx.attrs({ neon: 'module', width: tree.width, bg: tree.bg, font: tree.font, ...(tree.vml ? { vml: 1 } : {}), ...(tree.pad != null ? { pad: tree.pad } : {}), ...(tree.cut ? { cut: 1 } : {}) })} style="background:${escAttrKeep(tree.bg)};padding:${tree.pad ?? 24}px 0;">
+  return `<div${ctx.attrs({ neon: 'module', width: tree.width, bg: tree.bg, font: tree.font, ...(tree.vml ? { vml: 1 } : {}), ...(tree.pad != null ? { pad: tree.pad } : {}), ...(tree.cut ? { cut: 1 } : {}) })} style="background:${escAttrKeep(tree.bg).replace(/"/g, '&quot;')};padding:${tree.pad ?? 24}px 0;">
   <!--[if mso]><table role="presentation" width="${tree.width}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${tree.width}px;margin:0 auto;">
     <tr><td>
