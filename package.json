@@ -12,7 +12,7 @@
     "@fontsource/chakra-petch": "^5.3.1",
     "@fontsource/instrument-sans": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "@google/genai": "^2.32.0",
+    "@google/genai": "^3.9.0",
     "@netlify/blobs": "11.1.12",
     "@netlify/database": "^2.0.4",
     "@netlify/identity": "^2.0.1",
