@@ -412,7 +412,7 @@ function Library() {
             ·
           </span>
           <span>
-            Fait avec ❤️ & néon
+            Fait avec ❤️, bienveillance & un brin de néon
           </span>
           <span className="mx-2" aria-hidden>
             ·
