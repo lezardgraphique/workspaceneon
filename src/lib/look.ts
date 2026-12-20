@@ -64,7 +64,7 @@ export function spacingClean(raw: Record<string, unknown>): Spacing {
 export const hideClass = (h?: Hide) => (h === 'mobile' ? 'neon-hide-m' : h === 'desktop' ? 'neon-only-m' : '')
 export const hideStyle = (h?: Hide) => (h === 'desktop' ? 'display:none;max-height:0;overflow:hidden;mso-hide:all;' : '')
 export const classAttr = (...names: string[]) => {
-  const c = names.filter(Boolean).join(' ')
+  const c = names.filter(Boolean).map((name) => name.replace(/[^a-zA-Z0-9_-]/g, '')).filter(Boolean).join(' ')
   return c ? ` class="${c}"` : ''
 }
 

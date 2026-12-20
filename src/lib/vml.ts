@@ -62,7 +62,7 @@ const escapeAttribute = (value: string) =>
     .split(TOKEN_PARTS)
     .map((part, i) =>
       i % 2
-        ? escapeHublAttribute(part)
+        ? escapeHublAttribute(part).replace(/"/g, '&quot;')
         : part.replace(/&(?![a-z][\da-z]+;|#(?:\d+|x[\da-f]+);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     )
     .join('')
