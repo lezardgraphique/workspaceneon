@@ -9,23 +9,54 @@ import { fromSpec, scopeValue } from './extra-fields'
 import { PLATFORM_TAGS, genericHtml, platformHtml } from './platform-html'
 import type { PlatformKind } from './platform-html'
 import type { ModuleTree } from './types'
+import { Parser } from 'htmlparser2'
 
 const OTHERS: PlatformKind[] = ['brevo', 'mailchimp', 'mailjet', 'klaviyo', 'sendgrid', 'marketo', 'salesforce']
 const PROPS = ['firstname', 'lastname', 'email', 'company', 'phone', 'city', 'jobtitle']
 
 /** What a reader gets: visible words, image addresses, link targets (system links left out). */
 export function signature(html: string): string {
-  const body = (/<body[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? html).replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<!--[\s\S]*?-->/g, '')
+  const imgs: string[] = []
+  const links: string[] = []
+  const text: string[] = []
+  let droppedDepth = 0
+  let droppedTag = ''
+  const parser = new Parser({
+    onopentag(name, attrs) {
+      if (droppedDepth) {
+        if (name === droppedTag) droppedDepth++
+        return
+      }
+      if (name === 'style' || name === 'script' || name === 'svg' || name === 'template') {
+        droppedDepth = 1
+        droppedTag = name
+        return
+      }
+      if (name === 'img' && typeof attrs.src === 'string') imgs.push(attrs.src)
+      if (name === 'a' && typeof attrs.href === 'string') links.push(attrs.href)
+    },
+    ontext(value) {
+      if (!droppedDepth) text.push(value)
+    },
+    onclosetag(name) {
+      if (droppedDepth) {
+        if (name === droppedTag && --droppedDepth === 0) droppedTag = ''
+        return
+      }
+      if (name === 'br' || name === 'p' || name === 'div' || name === 'tr' || name === 'td' || name === 'th') text.push(' ')
+    },
+  })
+  parser.write(html)
+  parser.end()
   const unq = (v: string) => v.replace(/&amp;/g, '&').trim()
-  const imgs = [...body.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/gi)].map((m) => unq(m[1]))
-  const links = [...body.matchAll(/<a\b[^>]*\bhref="([^"]*)"/gi)].map((m) => unq(m[1])).filter((h) => /^https?:/.test(h))
-  const text = body
-    .replace(/<[^>]+>/g, ' ')
+  const cleanImgs = imgs.map(unq)
+  const cleanLinks = links.map(unq).filter((h) => /^https?:/.test(h))
+  const cleanText = text.join(' ')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim()
-  return JSON.stringify([text, imgs, links])
+  return JSON.stringify([cleanText, cleanImgs, cleanLinks])
 }
 
 /** The HubSpot export as HubSpot renders it: module.html with the values of its fields.json. */
