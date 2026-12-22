@@ -6,6 +6,11 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Drizzle (base de données) est épinglé sur une bêta précise : ses montées de version
+    # changent le schéma et les migrations, elles se font à la main, orm et kit ensemble.
+    ignore:
+      - dependency-name: drizzle-orm
+      - dependency-name: drizzle-kit
     groups:
       minor-and-patch:
         update-types: [minor, patch]

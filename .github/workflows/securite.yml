@@ -25,6 +25,8 @@ jobs:
       - run: pnpm audit || true
       - run: npx tsc --noEmit
       - run: npx vite build
+      # Le moteur rend toujours la même chose dans l'aperçu et dans chaque export.
+      - run: pnpm test
 
   # Aucun secret (clé d'API, jeton, mot de passe) dans le code ni dans l'historique.
   secrets:

@@ -5,7 +5,8 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev": "vite dev --port 3000",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "npx --yes tsx@4 scripts/verifier-moteur.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

@@ -103,12 +103,14 @@ function OtherPlatforms({ data, reload }: { data: IntegrationsOverview; reload: 
   return (
     <div id="autres-plateformes" className="space-y-2">
       <h3 className="text-sm font-semibold">
-        Autres plateformes <span className="font-normal text-mute">· {on ? `${on} connectée${on > 1 ? 's' : ''}` : 'aucune connectée'}</span>
+        Autres plateformes <span className="ml-1 rounded-full border border-[#c18bff]/60 px-2 py-0.5 text-[11px] font-normal text-[#c18bff]">bêta</span>{' '}
+        <span className="font-normal text-mute">· {on ? `${on} connectée${on > 1 ? 's' : ''}` : 'aucune connectée'}</span>
       </h3>
       <p className="text-xs text-mute">
         Une fois connectée, « Exporter » propose « Publier dans … » : le module part comme modèle, avec les balises de personnalisation de la plateforme
         (prénom, désinscription…). Republier le même module met à jour le même modèle. Un module importé depuis cette plateforme y retourne avec son
-        code d’origine.
+        code d’origine. Ces connexions sont neuves : si une publication échoue, le message de la plateforme s’affiche tel quel, envoie-le
+        via « Laisser un commentaire ».
       </p>
       {data.platforms.map((p) => (
         <PlatformCard key={p.kind} p={p} reload={reload} />
