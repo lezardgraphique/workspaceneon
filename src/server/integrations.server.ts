@@ -22,16 +22,30 @@ export async function hubspotFor(userId: string) {
   return { row, folder: settings.folder || 'neon-sandbox', client: new HubSpot(await open(row.secret)) }
 }
 
+/** meta.json for web pages only (no EMAIL): HubSpot refuses e-mail modules below Marketing Professional. */
+export function webOnlyMeta(meta: string | undefined): string | undefined {
+  if (meta === undefined) return meta
+  try {
+    const j = JSON.parse(meta) as Record<string, unknown>
+    const types = Array.isArray(j.host_template_types) ? j.host_template_types.filter((t) => t !== 'EMAIL') : []
+    j.host_template_types = types.length ? types : ['PAGE', 'BLOG_POST']
+    return JSON.stringify(j, null, 2)
+  } catch {
+    return meta
+  }
+}
+
 /** Publishes the module's export files; returns the Design Manager path. Throws French messages. */
-export async function publishFor(userId: string, moduleId: string, origin: string, draft = false): Promise<{ path: string; account: string; name: string }> {
+export async function publishFor(userId: string, moduleId: string, origin: string, draft = false, web = false): Promise<{ path: string; account: string; name: string }> {
   const [mod] = await db.select().from(modules).where(and(eq(modules.id, moduleId), eq(modules.userId, userId)))
   if (!mod) throw new Error('Module introuvable.')
   const { row, folder, client } = await hubspotFor(userId)
   await prepareDom()
   const files = exportOf(mod.tree as ModuleTree, mod.name)
+  if (web && files['meta.json'] !== undefined) files['meta.json'] = webOnlyMeta(files['meta.json']) ?? files['meta.json']
   const path = await client.publishModule(folder, mod.name, files, draft ? 'draft' : 'published')
   await db.update(integrations).set({ lastUsedAt: new Date() }).where(eq(integrations.id, row.id))
-  await emit(userId, 'module.publie', { ...moduleRef(origin, mod), plateforme: 'hubspot', chemin: path, brouillon: draft })
+  await emit(userId, 'module.publie', { ...moduleRef(origin, mod), plateforme: 'hubspot', chemin: path, brouillon: draft, pages_web_seulement: web })
   if (!draft) await recordStatus(userId, moduleId, { publishedTo: 'HubSpot' })
   return { path, account: row.account, name: mod.name }
 }

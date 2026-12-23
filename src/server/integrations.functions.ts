@@ -176,12 +176,12 @@ export const publishToPlatform = createServerFn({ method: 'POST' })
 
 /** Publishes the module (its export files) into the Design Manager. */
 export const publishToHubspot = createServerFn({ method: 'POST' })
-  .validator(z.object({ id: UUID, draft: z.boolean().optional() }))
+  .validator(z.object({ id: UUID, draft: z.boolean().optional(), web: z.boolean().optional() }))
   .handler(async ({ data }) => {
     const user = await requireUser()
     const { publishFor } = await import('@/server/integrations.server')
     try {
-      return await publishFor(user.id, data.id, origin(), !!data.draft)
+      return await publishFor(user.id, data.id, origin(), !!data.draft, !!data.web)
     } catch (e) {
       throw new Error(message(e))
     }

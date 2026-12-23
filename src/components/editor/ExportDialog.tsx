@@ -36,6 +36,7 @@ export function ExportDialog({
   useEscape(onClose)
   // HubSpot connected (Mon compte › Connexions)? Asked once, only online.
   const [hubspot, setHubspot] = useState<{ folder: string } | null>(null)
+  const [webOnly, setWebOnly] = useState(false)
   const [platforms, setPlatforms] = useState<{ kind: PlatformKind; label: string }[]>([])
   const [publishing, setPublishing] = useState<string | false>(false)
   const [published, setPublished] = useState<{ ok: boolean; text: string } | null>(null)
@@ -55,16 +56,20 @@ export function ExportDialog({
     told.current = true
     notifyExport({ data: { id: moduleId, how } }).catch(() => undefined)
   }
-  const publish = async () => {
+  const publish = async (web = false) => {
     if (!moduleId) return
     setPublishing('hubspot')
     setPublished(null)
     try {
       await beforePublish?.()
-      const r = await publishToHubspot({ data: { id: moduleId } })
-      setPublished({ ok: true, text: `Publié dans HubSpot : ${r.path}` })
+      const r = await publishToHubspot({ data: { id: moduleId, web } })
+      setPublished({ ok: true, text: web ? `Publié dans HubSpot pour les pages web : ${r.path}` : `Publié dans HubSpot : ${r.path}` })
+      setWebOnly(false)
     } catch (e) {
-      setPublished({ ok: false, text: e instanceof Error && e.message ? e.message : 'Publication impossible pour le moment.' })
+      const text = e instanceof Error && e.message ? e.message : 'Publication impossible pour le moment.'
+      setPublished({ ok: false, text })
+      // HubSpot refuses e-mail modules below Marketing Professional: offer the web-only publish.
+      if (!web && /Marketing Hub Professional/.test(text)) setWebOnly(true)
     } finally {
       setPublishing(false)
     }
@@ -174,12 +179,23 @@ export function ExportDialog({
           {hubspot && (
             <button
               type="button"
-              onClick={publish}
+              onClick={() => void publish()}
               disabled={!!publishing}
               title={`Envoie module.html, module.css, fields.json et meta.json dans le dossier « ${hubspot.folder} » du Design Manager`}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-cyan/60 px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan/10 disabled:opacity-60"
             >
               {publishing === 'hubspot' ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />} Publier dans HubSpot
+            </button>
+          )}
+          {hubspot && webOnly && (
+            <button
+              type="button"
+              onClick={() => void publish(true)}
+              disabled={!!publishing}
+              title="Envoie le module sans l’option e-mail : il sera disponible pour les pages de site et les articles de blog"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-cyan/60 px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan/10 disabled:opacity-60"
+            >
+              <UploadCloud className="size-3.5" /> Publier pour les pages web seulement
             </button>
           )}
           {platforms.map((p) => (

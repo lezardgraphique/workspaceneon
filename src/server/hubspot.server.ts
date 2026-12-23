@@ -65,7 +65,7 @@ function explain(status: number, body: string, personal = false): string {
   console.warn(`[hubspot] ${status} ${personal ? 'clé personnelle' : 'clé pat'} ${body.replace(/(pat|Bearer)[-\s][\w-]+/gi, '…').slice(0, 600)}`)
   if (status === 401) return 'Clé HubSpot refusée (expirée ou révoquée) : reconnecte HubSpot dans Mon compte.'
   if (status === 403 && /Marketing Professional/i.test(body))
-    return 'HubSpot refuse ce module : sur ce compte, un module utilisable dans les e-mails demande la formule Marketing Hub Professional ou supérieure. Connecte plutôt un compte HubSpot qui a cette formule (celui de ton entreprise par exemple), ou copie le module dans le Gestionnaire de conception depuis « Exporter ».'
+    return 'HubSpot refuse ce module : sur ce compte, un module utilisable dans les e-mails demande la formule Marketing Hub Professional ou supérieure. Choisis « Publier pour les pages web seulement » (le module servira aux pages, pas aux e-mails), ou connecte un compte HubSpot qui a cette formule.'
   if (status === 403) {
     // HubSpot names what is missing (MISSING_SCOPES + required scopes): say it as it is.
     let scopes: string[] = []
