@@ -1,7 +1,6 @@
 import { collectFields } from './fields'
 import { scopeValue } from './extra-fields'
 import { sanitizeCssText, sanitizeHtml, stripTags } from './sanitize'
-import { Parser } from 'htmlparser2'
 import type { Block, ModuleTree, Section } from './types'
 
 // HuBL interpreter for previews: evaluates {{ … }}, {% if/elif/else/unless %},
@@ -1028,43 +1027,34 @@ function hasElse(blocks: Block[], from: number): boolean {
 
 // A kept template rendered whole, then split like verbatimBlock does: its <style>
 // sheets (outside Outlook-only comments) go to `css`, the rest is sanitized.
+// Moves every <style>…</style> sheet into `sheets` and returns the markup without
+// them, untouched otherwise (no re-serialization: void tags, entities and HuBL stay
+// as written; the result still goes through sanitizeHtml).
+function takeStyleSheets(markup: string, sheets: string[]): string {
+  const lower = markup.toLowerCase()
+  let out = ''
+  let at = 0
+  for (;;) {
+    let open = lower.indexOf('<style', at)
+    while (open !== -1 && /[\w-]/.test(lower[open + 6] ?? '')) open = lower.indexOf('<style', open + 6)
+    if (open === -1) break
+    const openEnd = lower.indexOf('>', open)
+    if (openEnd === -1) break
+    const close = lower.indexOf('</style', openEnd)
+    const closeEnd = close === -1 ? -1 : lower.indexOf('>', close)
+    out += markup.slice(at, open)
+    sheets.push(markup.slice(openEnd + 1, close === -1 ? markup.length : close).trim())
+    at = closeEnd === -1 ? markup.length : closeEnd + 1
+  }
+  return out + markup.slice(at)
+}
+
 const MSO_COMMENT = /<!--\[if [^\]]*mso[^\]]*\]>[\s\S]*?<!\[endif\]-->/gi
 function renderVerbatim(source: string, sourceCss: string | undefined, sc: Scope): { html: string; css?: string } {
   const out = renderHubl(source, sc)
   const kept: string[] = []
   const sheets: string[] = []
-  let html = out.replace(MSO_COMMENT, (m) => `\u0000${kept.push(m) - 1}\u0000`)
-  let styleDepth = 0
-  let styleText = ''
-  let parsed = ''
-  const parser = new Parser({
-    onopentag(name, attrs) {
-      if (name === 'style') {
-        styleDepth++
-        styleText = ''
-        return
-      }
-      if (styleDepth) return
-      parsed += '<' + name
-      for (const [key, value] of Object.entries(attrs)) parsed += ` ${key}="${value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`
-      parsed += '>'
-    },
-    ontext(text) {
-      if (styleDepth) styleText += text
-      else parsed += text
-    },
-    onclosetag(name) {
-      if (name === 'style' && styleDepth) {
-        styleDepth--
-        if (!styleDepth) sheets.push(styleText.trim())
-        return
-      }
-      if (!styleDepth) parsed += `</${name}>`
-    },
-  })
-  parser.write(html)
-  parser.end()
-  html = parsed
+  const html = takeStyleSheets(out.replace(MSO_COMMENT, (m) => `\u0000${kept.push(m) - 1}\u0000`), sheets)
     .replace(/\u0000(\d+)\u0000/g, (_m, i: string) => kept[Number(i)])
     .trim()
   const css = sanitizeCssText([sourceCss ?? '', ...sheets].map((x) => x.trim()).filter(Boolean).join('\n\n'))

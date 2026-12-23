@@ -85,7 +85,7 @@ export const integrationsOverview = createServerFn({ method: 'GET' }).handler(as
 // ---- HubSpot
 
 export const connectHubspot = createServerFn({ method: 'POST' })
-  .validator(z.object({ token: z.string().trim().min(20).max(300).regex(/^[\w.-]+$/), folder: z.string().trim().max(200).optional() }))
+  .validator(z.object({ token: z.string().trim().min(20).max(2000).regex(/^[\w.+/=-]+$/), folder: z.string().trim().max(200).optional() }))
   .handler(async ({ data }) => {
     const user = await requireUser()
     const { HubSpot, cleanFolder } = await import('@/server/hubspot.server')

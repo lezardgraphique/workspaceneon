@@ -28,7 +28,7 @@ export function signature(html: string): string {
         if (name === droppedTag) droppedDepth++
         return
       }
-      if (name === 'style' || name === 'script' || name === 'svg' || name === 'template') {
+      if (name === 'head' || name === 'title' || name === 'style' || name === 'script' || name === 'svg' || name === 'template') {
         droppedDepth = 1
         droppedTag = name
         return

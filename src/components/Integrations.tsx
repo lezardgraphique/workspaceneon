@@ -266,15 +266,18 @@ function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () 
           <details className="text-xs text-mute">
             <summary className="cursor-pointer text-cyan">Où trouver la clé d’accès ?</summary>
             <p className="mt-1">
-              Dans la plateforme : Paramètres › Intégrations › Applications privées › Créer. Dans « Champs d’application », cherche
-              « source_code » et coche <code className="text-white">cms.source_code.read</code> et{' '}
-              <code className="text-white">cms.source_code.write</code>, puis copie la clé d’accès.
+              Au choix, dans la plateforme : la <strong className="text-white">clé d’accès personnelle</strong> (Paramètres › Préférences
+              › Sécurité › Clé d’accès personnelle, avec « Design Manager » coché), ou la clé d’une{' '}
+              <strong className="text-white">application privée</strong> (Paramètres › Intégrations › Applications privées › Créer :
+              dans « Champs d’application », coche <code className="text-white">cms.source_code.read</code> et{' '}
+              <code className="text-white">cms.source_code.write</code>, puis copie la clé qui commence par{' '}
+              <code className="text-white">pat-</code>).
             </p>
           </details>
           <form onSubmit={connect} className="space-y-2">
             <label className="block text-sm">
-              <span className="mb-1 block text-xs text-mute">Clé d’accès de l’application privée</span>
-              <input type="password" {...NO_FILL} autoComplete="new-password" value={token} onChange={(e) => setToken(e.target.value)} required minLength={20} maxLength={300} className={`${field} font-mono`} />
+              <span className="mb-1 block text-xs text-mute">Clé d’accès (personnelle ou d’application privée)</span>
+              <input type="password" {...NO_FILL} autoComplete="new-password" value={token} onChange={(e) => setToken(e.target.value.trim())} required minLength={20} maxLength={2000} className={`${field} font-mono`} />
             </label>
             <label className="block text-sm">
               <span className="mb-1 block text-xs text-mute">Dossier où publier (facultatif, « neon-sandbox » si vide)</span>

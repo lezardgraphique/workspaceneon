@@ -57,18 +57,15 @@ const escapeHublAttribute = (token: string) => {
   return /(?:^|\|)\s*escape_attr\s*$/.test(trimmed) ? token : `{{${leftTrim}${trimmed}|escape_attr${expression.slice(trimmed.length)}${rightTrim}}}`
 }
 
+// Existing entities (&amp;, &#39;…) are kept as written, so nothing is escaped twice.
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
 const escapeAttribute = (value: string) =>
   value
     .split(TOKEN_PARTS)
     .map((part, i) =>
       i % 2
         ? escapeHublAttribute(part).replace(/"/g, '&quot;')
-        : part.replace(/[&<>"]/g, (ch) => {
-            if (ch === '&') return '&amp;'
-            if (ch === '<') return '&lt;'
-            if (ch === '>') return '&gt;'
-            return '&quot;'
-          }),
+        : part.replace(/&(?![a-z][\da-z]*;|#(?:\d+|x[\da-f]+);)|[<>"]/gi, (ch) => ESCAPES[ch]),
     )
     .join('')
 
