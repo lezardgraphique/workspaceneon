@@ -9,13 +9,13 @@
     "test": "npx --yes tsx@4 scripts/verifier-moteur.mts && npx --yes tsx@4 scripts/verifier-imports.mts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.22.0",
+    "@anthropic-ai/sdk": "^1.23.0",
     "@fontsource/chakra-petch": "^5.3.1",
     "@fontsource/instrument-sans": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "@google/genai": "^3.11.1",
-    "@netlify/blobs": "11.1.14",
-    "@netlify/database": "^2.0.5",
+    "@google/genai": "^3.12.0",
+    "@netlify/blobs": "11.1.15",
+    "@netlify/database": "^2.0.6",
     "@netlify/identity": "^2.0.1",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-devtools": "0.10.17",
