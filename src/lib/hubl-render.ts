@@ -1,6 +1,7 @@
 import { collectFields } from './fields'
 import { scopeValue } from './extra-fields'
 import { sanitizeCssText, sanitizeHtml, stripTags } from './sanitize'
+import { Parser } from 'htmlparser2'
 import type { Block, ModuleTree, Section } from './types'
 
 // HuBL interpreter for previews: evaluates {{ … }}, {% if/elif/else/unless %},
@@ -1032,9 +1033,38 @@ function renderVerbatim(source: string, sourceCss: string | undefined, sc: Scope
   const out = renderHubl(source, sc)
   const kept: string[] = []
   const sheets: string[] = []
-  const html = out
-    .replace(MSO_COMMENT, (m) => `\u0000${kept.push(m) - 1}\u0000`)
-    .replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (_m, css: string) => (sheets.push(css.trim()), ''))
+  let html = out.replace(MSO_COMMENT, (m) => `\u0000${kept.push(m) - 1}\u0000`)
+  let styleDepth = 0
+  let styleText = ''
+  let parsed = ''
+  const parser = new Parser({
+    onopentag(name, attrs) {
+      if (name === 'style') {
+        styleDepth++
+        styleText = ''
+        return
+      }
+      if (styleDepth) return
+      parsed += '<' + name
+      for (const [key, value] of Object.entries(attrs)) parsed += ` ${key}="${value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`
+      parsed += '>'
+    },
+    ontext(text) {
+      if (styleDepth) styleText += text
+      else parsed += text
+    },
+    onclosetag(name) {
+      if (name === 'style' && styleDepth) {
+        styleDepth--
+        if (!styleDepth) sheets.push(styleText.trim())
+        return
+      }
+      if (!styleDepth) parsed += `</${name}>`
+    },
+  })
+  parser.write(html)
+  parser.end()
+  html = parsed
     .replace(/\u0000(\d+)\u0000/g, (_m, i: string) => kept[Number(i)])
     .trim()
   const css = sanitizeCssText([sourceCss ?? '', ...sheets].map((x) => x.trim()).filter(Boolean).join('\n\n'))

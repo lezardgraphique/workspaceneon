@@ -63,7 +63,12 @@ const escapeAttribute = (value: string) =>
     .map((part, i) =>
       i % 2
         ? escapeHublAttribute(part).replace(/"/g, '&quot;')
-        : part.replace(/&(?![a-z][\da-z]+;|#(?:\d+|x[\da-f]+);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+        : part.replace(/[&<>"]/g, (ch) => {
+            if (ch === '&') return '&amp;'
+            if (ch === '<') return '&lt;'
+            if (ch === '>') return '&gt;'
+            return '&quot;'
+          }),
     )
     .join('')
 
