@@ -46,7 +46,23 @@ export const moduleFolder = (name: string) =>
       .slice(0, 60) || 'module'
   }.module`
 
+/** HubSpot's own words (category + message, never the key), to quote after our explanation. */
+function hubspotSays(body: string): string {
+  try {
+    const j = JSON.parse(body) as { category?: unknown; message?: unknown; errors?: { message?: unknown; context?: unknown }[] }
+    const parts = [typeof j.category === 'string' ? j.category : '', typeof j.message === 'string' ? j.message : '']
+    for (const e of j.errors ?? []) if (typeof e.message === 'string') parts.push(e.message + (e.context ? ` ${JSON.stringify(e.context)}` : ''))
+    const said = parts.filter(Boolean).join(' · ').replace(/(pat|Bearer)[-\s][\w-]+/gi, '…').slice(0, 400)
+    return said ? ` Réponse de HubSpot : « ${said} »` : ''
+  } catch {
+    const t = body.replace(/\s+/g, ' ').trim().slice(0, 200)
+    return t ? ` Réponse de HubSpot : « ${t} »` : ''
+  }
+}
+
 function explain(status: number, body: string, personal = false): string {
+  // Journal Netlify (lisible par le propriétaire du site) : statut et corps de la réponse, jamais la clé.
+  console.warn(`[hubspot] ${status} ${personal ? 'clé personnelle' : 'clé pat'} ${body.replace(/(pat|Bearer)[-\s][\w-]+/gi, '…').slice(0, 600)}`)
   if (status === 401) return 'Clé HubSpot refusée (expirée ou révoquée) : reconnecte HubSpot dans Mon compte.'
   if (status === 403) {
     // HubSpot names what is missing (MISSING_SCOPES + required scopes): say it as it is.
@@ -58,11 +74,11 @@ function explain(status: number, body: string, personal = false): string {
       /* not JSON */
     }
     scopes = [...new Set(scopes)].filter((x) => /^[a-z][a-z0-9_.-]{1,60}$/.test(x)).slice(0, 6)
-    if (personal) return 'Accès refusé par HubSpot : ta clé d’accès personnelle doit avoir « Design Manager » coché (Préférences › Sécurité › Clé d’accès personnelle › Modifier les autorisations), puis copie-la à nouveau.'
+    if (personal) return `Accès refusé par HubSpot : ta clé d’accès personnelle doit avoir « Design Manager » coché (Préférences › Sécurité › Clé d’accès personnelle › Modifier les autorisations), puis copie-la à nouveau.${hubspotSays(body)}`
     const why = /MISSING_SCOPES/.test(body)
       ? `il manque ${scopes.length ? `le droit ${scopes.map((x) => `« ${x} »`).join(' ou ')}` : 'les droits « cms.source_code.read » et « cms.source_code.write »'} à l’application privée (Champs d’application, puis « Valider les modifications »)`
       : 'la clé doit donner accès au Design Manager : droits « cms.source_code.read » et « cms.source_code.write » pour une application privée, ou « Design Manager » coché pour une clé d’accès personnelle'
-    return `Accès refusé par HubSpot : ${why}.`
+    return `Accès refusé par HubSpot : ${why}.${hubspotSays(body)}`
   }
   if (status === 404) return 'Introuvable dans le Design Manager.'
   if (status === 429) return 'HubSpot limite les appels : réessaie dans un instant.'
