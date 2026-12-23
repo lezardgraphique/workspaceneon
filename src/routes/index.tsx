@@ -102,6 +102,8 @@ function Library() {
   }, [loaded])
   const navigate = useNavigate()
   const router = useRouter()
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
   // Last export / publication of each module (chips on the cards), online only.
   const [statuses, setStatuses] = useState<StatusMap>({})
   useEffect(() => {
@@ -151,7 +153,7 @@ function Library() {
   }, [])
 
   const remove = async (id: string, name: string) => {
-    if (!confirm(`Supprimer « ${name} » ? Cette action est définitive.`)) return
+    if (!confirm(`Supprimer « ${name} » ? Tu pourras le récupérer pendant 30 jours, en bas de cette page.`)) return
     setBusy(id)
     try {
       await removeModule(id)
@@ -257,7 +259,9 @@ function Library() {
                   {/* The thumbnail (an iframe) sits beside the link covering it: an iframe may not be inside a link. */}
                   <div className="relative block h-56 overflow-hidden border-b border-line bg-white max-sm:h-32">
                     <div aria-hidden>
-                      <EmailFrame html={previewEmail(m.tree, m.name)} width={m.tree.width + 40} maxHeight={900} title={`Vignette de ${m.name}`} />
+                      {/* Drawn in the browser only: the preview's sample contact is the signed-in person,
+                          whom the server render doesn't know (it would differ at hydration). */}
+                      {mounted && <EmailFrame html={previewEmail(m.tree, m.name)} width={m.tree.width + 40} maxHeight={900} title={`Vignette de ${m.name}`} />}
                     </div>
                     <span className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/25 to-transparent" />
                     <Link to="/editor/$moduleId" params={{ moduleId: m.id }} aria-label={`Ouvrir ${m.name}`} tabIndex={-1} className="absolute inset-0" />
@@ -393,7 +397,7 @@ function Library() {
 
         <ImportCheck modules={modules} />
         <BackupPanel />
-        <DeletedModules />
+        <DeletedModules refresh={modules.length} />
       </main>
 
       <footer className="mx-auto max-w-6xl px-6 pb-10 text-center text-sm text-mute">

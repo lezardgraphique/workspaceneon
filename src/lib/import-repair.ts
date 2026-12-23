@@ -4,6 +4,7 @@
 // headings, template wrappers, {% module %} tags), a module is rebuilt from
 // its fields when only a fields.json / module JSON is given, and every repair
 // is listed for the person. Browser only (codeToTree uses DOMParser).
+import { humanize } from './module-fields'
 import { Parser } from 'htmlparser2'
 import { expandMacros } from './macro-expand'
 import { codeToTree, previewEmail, syncExtraFields, treeToHubSpot, verbatimBlock } from './hubl'
@@ -739,10 +740,10 @@ function blockSpecs(tree: ModuleTree, source: string): FieldSpec[] {
     const d = b.field
     if (!d) continue
     if (b.type === 'button') {
-      if (d.textName) out.push({ name: d.textName, label: d.label ?? f.label, type: 'text', default: b.label })
+      if (d.textName) out.push({ name: d.textName, label: humanize(d.textName), type: 'text', default: b.label })
       const lt = d.linkName ? linkType(d.linkName) : null
-      if (d.linkName && lt === 'link') out.push({ name: d.linkName, label: `${d.label ?? f.label} (lien)`, type: 'link', default: { url: { content_id: null, type: 'EXTERNAL', href: b.href }, open_in_new_tab: false, no_follow: false } })
-      if (d.linkName && lt === 'url') out.push({ name: d.linkName, label: `${d.label ?? f.label} (lien)`, type: 'url', default: { content_id: null, type: 'EXTERNAL', href: b.href } })
+      if (d.linkName && lt === 'link') out.push({ name: d.linkName, label: humanize(d.linkName), type: 'link', default: { url: { content_id: null, type: 'EXTERNAL', href: b.href }, open_in_new_tab: false, no_follow: false } })
+      if (d.linkName && lt === 'url') out.push({ name: d.linkName, label: humanize(d.linkName), type: 'url', default: { content_id: null, type: 'EXTERNAL', href: b.href } })
       continue
     }
     const exact = d.specs?.[f.name]
@@ -750,7 +751,7 @@ function blockSpecs(tree: ModuleTree, source: string): FieldSpec[] {
     if (b.type === 'heading') out.push({ name: f.name, label: d.label ?? f.label, type: 'text', default: b.text })
     else if (b.type === 'image') out.push({ name: f.name, label: d.label ?? f.label, type: 'image', default: { src: b.src, alt: b.alt } })
   }
-  return out.filter((s) => !s.name.includes('.')).map((s) => ({ ...s, raw: { name: s.name, label: s.label, type: s.type, required: false, locked: false, default: s.default } }))
+  return out.filter((s) => !s.name.includes('.')).map((s) => ({ ...s, guess: true, raw: { name: s.name, label: s.label, type: s.type, required: false, locked: false, default: s.default } }))
 }
 
 /**

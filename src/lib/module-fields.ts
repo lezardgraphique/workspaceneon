@@ -19,6 +19,8 @@ export interface FieldSpec {
   default?: unknown
   /** The whole definition as written in fields.json (children included). */
   raw?: Record<string, unknown>
+  /** Guessed by the tool (from the blocks of a cut), not read from a fields.json. */
+  guess?: boolean
 }
 
 export interface BoundField {

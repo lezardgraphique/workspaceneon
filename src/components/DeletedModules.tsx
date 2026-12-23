@@ -7,7 +7,8 @@ import { listDeleted, restoreDeleted, type DeletedInfo } from '@/server/versions
 // Modules deleted in the last 30 days, kept by the account (module_versions):
 // brought back with the same address, as they were when deleted. Hidden when
 // there are none or when offline.
-export function DeletedModules() {
+// `refresh` changes when the library does (a module deleted or restored): read again.
+export function DeletedModules({ refresh = 0 }: { refresh?: number }) {
   const router = useRouter()
   const [list, setList] = useState<DeletedInfo[]>([])
   const [busy, setBusy] = useState<string | null>(null)
@@ -19,7 +20,7 @@ export function DeletedModules() {
     listDeleted()
       .then(setList)
       .catch(() => {})
-  }, [])
+  }, [refresh])
 
   if (!list.length && !done) return null
 

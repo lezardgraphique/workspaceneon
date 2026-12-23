@@ -6,8 +6,19 @@ import type { Block, ModuleTree, Section } from './types'
 
 const FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif"
 // Absolute URL so the image keeps working once the module is pasted into HubSpot.
-export const HERO_IMAGE =
-  'https://illustrious-panda-0e55d7.netlify.app/.netlify/images?url=/img/neon-hero.png&w=1200&fm=jpg&q=80'
+// Served by the site itself (public/img/neon-hero.png through Netlify's Image CDN).
+export const HERO_IMAGE = 'https://workspaceneon.netlify.app/.netlify/images?url=/img/neon-hero.png&w=1200&fm=jpg&q=80'
+// Address used before (a Netlify name this account no longer owns): modules that still
+// carry it get the current one when they are opened (`withCurrentHero`).
+export const LEGACY_HERO_ORIGIN = 'https://illustrious-panda-0e55d7.netlify.app'
+
+/** The module with the old example-image address swapped for the current one, or null if none. */
+export function withCurrentHero(tree: ModuleTree): ModuleTree | null {
+  const json = JSON.stringify(tree)
+  const old = `${LEGACY_HERO_ORIGIN}/.netlify/images`
+  if (!json.includes(old)) return null
+  return JSON.parse(json.split(old).join(`${new URL(HERO_IMAGE).origin}/.netlify/images`)) as ModuleTree
+}
 
 const h = (text: string, extra: Partial<Block> = {}): Block =>
   ({ id: uid(), type: 'heading', text, level: 2, color: '#0f0f1a', align: 'left', size: 26, ...extra }) as Block

@@ -7,6 +7,7 @@ import { previewEmail, treeToHubSpot } from './hubl'
 import { previewScope, renderHubl, sampleContact } from './hubl-render'
 import { fromSpec, scopeValue } from './extra-fields'
 import { PLATFORM_TAGS, genericHtml, platformHtml } from './platform-html'
+import { nativeOf } from './native'
 import type { PlatformKind } from './platform-html'
 import type { ModuleTree } from './types'
 
@@ -53,8 +54,12 @@ export function exportDifferences(tree: ModuleTree, name: string): string[] {
   if (signature(renderHubSpotExport(tree, name)) !== seen) bad.push('module HubSpot')
   if (signature(genericHtml(tree, name)) !== signature(previewEmail(tree, name, 'unknown'))) bad.push('page.html')
   const who = sampleContact() as Record<string, string>
+  const original = nativeOf(tree)?.source
   for (const k of OTHERS) {
     let html = platformHtml(tree, name, k)
+    // A module imported from that very tool goes back as its own code, byte for byte:
+    // nothing to compare (its tags are the tool's own, the preview only interprets them).
+    if (original !== undefined && html === original) continue
     for (const p of PROPS) html = html.split(PLATFORM_TAGS[k].prop(p)).join(who[p] ?? '')
     if (signature(html) !== seen) bad.push(k)
   }

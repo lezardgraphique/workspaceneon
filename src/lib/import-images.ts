@@ -5,7 +5,7 @@
 // its original address, and the note says which and why.
 
 import { guard } from '@/lib/session-guard'
-import { HERO_IMAGE } from '@/lib/templates'
+import { HERO_IMAGE, LEGACY_HERO_ORIGIN } from '@/lib/templates'
 
 const URL_RE = /(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?\/[^\s"'<>()\\{}|^`]*/gi
 const IMAGE_PATH = /\.(jpe?g|png|gif|webp|bmp)$/i
@@ -37,7 +37,7 @@ export function findImageUrls(text: string, origin = typeof location !== 'undefi
     // "//" inside a longer word (a comment, a path) is not an address.
     if (token.startsWith('//') && /[\w:]$/.test(text.slice(Math.max(0, m.index! - 1), m.index))) continue
     const url = fetchable(token)
-    if ((origin && url.startsWith(origin)) || OWN.test(url) || HUBSPOT_FILES.test(url) || (OWN_CDN && url.startsWith(`${OWN_CDN}/`))) continue
+    if ((origin && url.startsWith(origin)) || OWN.test(url) || HUBSPOT_FILES.test(url) || (OWN_CDN && url.startsWith(`${OWN_CDN}/`)) || url.startsWith(`${LEGACY_HERO_ORIGIN}/`)) continue
     const path = url.split(/[?#]/)[0]
     const before = text.slice(Math.max(0, m.index! - 80), m.index)
     if (IMAGE_PATH.test(path) || IMAGE_CONTEXT.test(before)) out.add(token)

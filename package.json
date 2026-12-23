@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "build": "vite build",
-    "test": "npx --yes tsx@4 scripts/verifier-moteur.mts"
+    "test": "npx --yes tsx@4 scripts/verifier-moteur.mts && npx --yes tsx@4 scripts/verifier-imports.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

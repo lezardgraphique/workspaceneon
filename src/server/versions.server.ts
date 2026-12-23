@@ -31,7 +31,9 @@ export async function snapshot(
       .where(and(eq(moduleVersions.userId, row.userId), eq(moduleVersions.moduleId, row.id)))
       .orderBy(desc(moduleVersions.createdAt))
       .limit(1)
-    if (last && last.name === row.name && same(last.tree, row.tree)) return false
+    // A deletion is always written, even over an identical copy: the « Modules supprimés »
+    // list reads these rows, so without it the module couldn't be brought back.
+    if (reason !== 'suppression' && last && last.name === row.name && same(last.tree, row.tree)) return false
     if (reason === 'auto' && last && Date.now() - last.createdAt.getTime() < EVERY_MS) return false
     await db.insert(moduleVersions).values({ moduleId: row.id, userId: row.userId, name: row.name, tree: row.tree, reason })
     await prune(row.userId, row.id)

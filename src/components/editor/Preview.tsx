@@ -537,7 +537,7 @@ export function Preview({ tree, ...p }: Props) {
         ))}
       </div>
       {hint && !view && (
-        <p className="mx-auto mt-4 max-w-xs px-4 text-center text-xs text-[#8a8aa8]">Astuce : maintiens un bloc appuyé, puis glisse-le pour le déplacer.</p>
+        <p className="mx-auto mt-4 w-fit max-w-xs rounded-full bg-[#12121f]/90 px-4 py-1.5 text-center text-xs text-[#c9c9dc]">Astuce : maintiens un bloc appuyé, puis glisse-le pour le déplacer.</p>
       )}
       {view && (
         <>

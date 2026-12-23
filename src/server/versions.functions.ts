@@ -64,9 +64,11 @@ export const listDeleted = createServerFn({ method: 'GET' }).handler(async (): P
     db
       .select({ moduleId: moduleVersions.moduleId, name: moduleVersions.name, createdAt: moduleVersions.createdAt })
       .from(moduleVersions)
-      .where(and(eq(moduleVersions.userId, user.id), eq(moduleVersions.reason, 'suppression')))
+      // Every module that has copies but no longer exists: deletions recorded as such, and
+      // older ones whose last copy was an ordinary one (written before deletions always were).
+      .where(eq(moduleVersions.userId, user.id))
       .orderBy(desc(moduleVersions.createdAt))
-      .limit(200),
+      .limit(1000),
     db.select({ id: modules.id }).from(modules).where(eq(modules.userId, user.id)),
   ])
   const exists = new Set(alive.map((m) => m.id))

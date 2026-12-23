@@ -35,7 +35,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
   )
 }
 
-const ext = 'text-cyan underline-offset-2 hover:underline'
+const ext = 'text-cyan underline underline-offset-2 hover:text-white'
 
 function MentionsLegales() {
   const user = useRouteContext({ from: '__root__', select: (c) => c.user })

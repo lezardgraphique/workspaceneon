@@ -17,6 +17,7 @@ import { tokenOwner } from '@/server/api-tokens.server'
 //   GET    /api/v1/modules/:id/export       export files (module.html, module.css, fields.json, meta.json, module.js)
 //   GET    /api/v1/modules/:id/audit        e-mail client checks
 //   POST   /api/v1/modules/:id/hubspot      publish into the HubSpot Design Manager { brouillon? }
+//   POST   /api/v1/modules/:id/publier/:p   publish to another platform (brevo, mailchimp, mailjet, klaviyo, sendgrid, marketo, salesforce, shopify)
 //   GET    /api/v1/blocs                    reusable blocks
 //   POST   /api/v1/blocs                    save a block { nom, code, description? }
 //   GET    /api/v1/blocs/:id                read a block
@@ -49,6 +50,7 @@ const ROUTES = [
   'GET /api/v1/modules/:id/export',
   'GET /api/v1/modules/:id/audit',
   'POST /api/v1/modules/:id/hubspot',
+  'POST /api/v1/modules/:id/publier/:plateforme',
   'GET /api/v1/blocs',
   'POST /api/v1/blocs',
   'GET /api/v1/blocs/:id',
@@ -57,7 +59,7 @@ const ROUTES = [
 async function handle(request: Request, splat: string): Promise<Response> {
   const method = request.method.toUpperCase()
   const bearer = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1]
-  if (!bearer) return error(401, 'Jeton manquant : envoie « Authorization: Bearer nsp_… » (Mon compte › Jetons d’accès).', { 'WWW-Authenticate': 'Bearer' })
+  if (!bearer) return error(401, 'Jeton manquant : envoie « Authorization: Bearer nsp_… » (Mon compte › Connexion IA (MCP) et API).', { 'WWW-Authenticate': 'Bearer' })
   const owner = await tokenOwner(bearer)
   if (!owner) return error(401, 'Jeton invalide ou révoqué.', { 'WWW-Authenticate': 'Bearer error="invalid_token"' })
   const wait = overLimit(owner.tokenId)
@@ -90,6 +92,22 @@ async function handle(request: Request, splat: string): Promise<Response> {
     try {
       const done = await publishFor(owner.userId, id, origin, body.brouillon === true)
       return json({ message: `Module « ${done.name} » publié dans HubSpot.`, chemin: done.path, compte: done.account, brouillon: body.brouillon === true })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Publication impossible.'
+      return error(e instanceof NotConnected ? 409 : /introuvable/i.test(msg) ? 404 : 502, msg)
+    }
+  }
+
+  // Other platforms (Brevo, Mailchimp…): POST modules/:id/publier/<plateforme>.
+  if (method === 'POST' && parts[0] === 'modules' && parts[2] === 'publier' && parts.length === 4) {
+    const { isPlatform } = await import('@/server/platforms.server')
+    const kind = parts[3]
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return error(400, 'Identifiant invalide.')
+    if (!isPlatform(kind)) return error(404, 'Plateforme inconnue : brevo, mailchimp, mailjet, klaviyo, sendgrid, marketo, salesforce ou shopify.')
+    const { publishPlatformFor, NotConnected } = await import('@/server/integrations.server')
+    try {
+      const done = await publishPlatformFor(owner.userId, kind, id, origin)
+      return json({ message: `${done.updated ? 'Mis à jour' : 'Publié'} dans ${done.label} : ${done.target}.`, plateforme: kind, identifiant: done.id })
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Publication impossible.'
       return error(e instanceof NotConnected ? 409 : /introuvable/i.test(msg) ? 404 : 502, msg)
@@ -131,6 +149,7 @@ const answer = async ({ request, params }: { request: Request; params: unknown }
 
 export const Route = createFileRoute('/api/v1/$')({
   server: {
-    handlers: { GET: answer, POST: answer, PATCH: answer },
+    // DELETE / PUT answer 405 in JSON (nothing is ever deleted through the API), never the app's page.
+    handlers: { GET: answer, POST: answer, PATCH: answer, DELETE: answer, PUT: answer },
   },
 })

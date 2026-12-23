@@ -17,7 +17,7 @@ export class NotConnected extends Error {}
 
 export async function hubspotFor(userId: string) {
   const [row] = await db.select().from(integrations).where(and(eq(integrations.userId, userId), eq(integrations.kind, 'hubspot')))
-  if (!row) throw new NotConnected('HubSpot n’est pas connecté : ajoute ta clé dans Mon compte › Connexions.')
+  if (!row) throw new NotConnected('HubSpot n’est pas connecté : ajoute ta clé dans Mon compte › Plateformes et automatisations.')
   const settings = (row.settings ?? {}) as { folder?: string }
   return { row, folder: settings.folder || 'neon-sandbox', client: new HubSpot(await open(row.secret)) }
 }

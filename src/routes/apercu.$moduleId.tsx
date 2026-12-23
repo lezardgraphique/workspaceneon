@@ -68,7 +68,7 @@ function ModulePreview() {
           <h1 className="truncate font-display text-base font-semibold">{mod.name}</h1>
         </div>
         {/* Phones: the controls take a full row of their own under the title. */}
-        <div className="flex items-center gap-2 max-sm:w-full">
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
         <div className="flex rounded-md border border-line p-0.5 max-sm:flex-1">
           <button onClick={() => setMobile(false)} className={toggle(!mobile)} aria-label="Aperçu bureau" title="Bureau">
             <Monitor className="size-4" />

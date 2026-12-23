@@ -777,7 +777,8 @@ export function analyzeFieldRefs(code: string, given: FieldSpec[] = []): ExtraFi
   const bySpec = new Map(top.map((s) => [s.name, s]))
   // With a module's own fields.json, what the code reads but the fields.json doesn't
   // declare stays a preview setting: the export gives back the fields.json as it was.
-  const declared = given.some((g) => g.raw)
+  // Types the tool guessed from the blocks (`guess`) are no fields.json: every field stays exported.
+  const declared = given.some((g) => g.raw && !g.guess)
   for (const [name, n] of a.roots) {
     const s = bySpec.get(name)
     const f = s?.raw ? fromSpec(s.raw) : null
@@ -894,13 +895,21 @@ export function hubspotField(f: ExtraField): Record<string, unknown> {
   if (f.rawDef) {
     try {
       const raw: unknown = JSON.parse(f.rawDef)
-      if (raw && typeof raw === 'object' && !Array.isArray(raw) && sameJson(raw, built)) return raw as Record<string, unknown>
+      if (raw && typeof raw === 'object' && !Array.isArray(raw) && sameJson(noDefaultFlags(raw), noDefaultFlags(built))) return raw as Record<string, unknown>
     } catch {
       // Unreadable copy: the built definition stands.
     }
   }
   return built
 }
+// `required: false` / `locked: false` are HubSpot's defaults: a definition written
+// without them is the same definition (the export then gives it back as written).
+const noDefaultFlags = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(noDefaultFlags)
+    : v && typeof v === 'object'
+      ? Object.fromEntries(Object.entries(v).filter(([k, x]) => !((k === 'required' || k === 'locked') && x === false)).map(([k, x]) => [k, noDefaultFlags(x)]))
+      : v
 // The keys of an imported definition in their original order, new ones after.
 function inOrder(o: Record<string, unknown>, order?: string[]): Record<string, unknown> {
   if (!order?.length) return o

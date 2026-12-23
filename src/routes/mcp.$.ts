@@ -86,7 +86,7 @@ async function answer(msg: RpcMessage, ctx: { userId: string; origin: string }) 
 async function handlePost(request: Request, splat: string): Promise<Response> {
   const token = tokenOf(request, splat)
   const owner = token ? await tokenOwner(token) : null
-  if (!owner) return json(rpcError(null, -32001, 'Jeton absent, invalide ou révoqué : crée une connexion dans Neon Sandbox Pro > Mon compte > Connexion IA.'), 401)
+  if (!owner) return json(rpcError(null, -32001, 'Jeton absent, invalide ou révoqué : crée une connexion dans Neon Sandbox Pro › Mon compte › Connexion IA (MCP) et API.'), 401)
   const wait = overLimit(owner.tokenId)
   if (wait) return json(rpcError(null, -32002, 'Trop de requêtes, réessaie dans un instant.'), 429, { 'Retry-After': String(wait) })
 

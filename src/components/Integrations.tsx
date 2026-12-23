@@ -147,7 +147,7 @@ function PlatformCard({ p, reload }: { p: PlatformInfo; reload: () => Promise<vo
         {c ? (
           <span className="rounded-full bg-cyan/10 px-2 py-0.5 text-xs font-normal text-cyan">connecté{c.name ? ` · ${c.name}` : ''}</span>
         ) : (
-          <span className="rounded-full bg-line px-2 py-0.5 text-xs font-normal text-mute">non connecté</span>
+          <span className="rounded-full border border-line px-2 py-0.5 text-xs font-normal text-[#b4b4cc]">non connecté</span>
         )}
       </summary>
       <div className="space-y-3 px-4 pb-4">
@@ -258,7 +258,7 @@ function HubSpotCard({ data, reload }: { data: IntegrationsOverview; reload: () 
             {hub.name ? ` · ${hub.name}` : ''}
           </span>
         ) : (
-          <span className="rounded-full bg-line px-2 py-0.5 text-xs font-normal text-mute">non connecté</span>
+          <span className="rounded-full border border-line px-2 py-0.5 text-xs font-normal text-[#b4b4cc]">non connecté</span>
         )}
       </h3>
       {!hub ? (

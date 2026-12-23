@@ -55,6 +55,7 @@ import { ContactSwitch } from '@/components/editor/ContactSwitch'
 import { checkPreview } from '@/lib/preview-check'
 import { fixCode, validateSyntax } from '@/lib/validator'
 import { keepTemplateWhole, upgradeImported } from '@/lib/import-repair'
+import { withCurrentHero } from '@/lib/templates'
 import { countLogic } from '@/lib/logic'
 import { getPref } from '@/lib/settings-sync'
 import { SHOW_LOGIC_KEY } from '@/lib/settings-keys'
@@ -277,7 +278,10 @@ function Editor({ initial, idle }: { initial: ModuleRecord; idle: { current: boo
   // A module imported before templates were kept whole: repaired once when
   // opened, if putting its template back together shows it better (undo restores).
   useEffect(() => {
-    const up = upgradeImported(initial.tree)
+    // The example image's old address (a domain no longer ours) → the site's own.
+    const hero = withCurrentHero(initial.tree)
+    if (hero) commit(hero)
+    const up = upgradeImported(hero ?? initial.tree)
     if (!up) return
     commit(up)
     showNotice('Module mis à jour : son modèle importé est maintenant gardé tel quel. « Annuler » revient à la version précédente.')
