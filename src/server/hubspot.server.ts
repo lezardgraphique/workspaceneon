@@ -9,6 +9,9 @@ import { createHash } from 'node:crypto'
 
 const API = 'https://api.hubapi.com'
 const BASES = ['/cms/source-code/2026-03', '/cms/v3/source-code']
+// What the HubSpot CLI calls with a personal access key (the source code API wants
+// the granular scopes of a private app): upload, stream (read) and meta (list).
+const FILEMAPPER = '/content/filemapper/v1'
 const TIMEOUT = 10_000
 export const MODULE_FILES = ['module.html', 'module.css', 'fields.json', 'meta.json', 'module.js'] as const
 export type ModuleFiles = Partial<Record<(typeof MODULE_FILES)[number], string>>
@@ -43,7 +46,7 @@ export const moduleFolder = (name: string) =>
       .slice(0, 60) || 'module'
   }.module`
 
-function explain(status: number, body: string): string {
+function explain(status: number, body: string, personal = false): string {
   if (status === 401) return 'Clé HubSpot refusée (expirée ou révoquée) : reconnecte HubSpot dans Mon compte.'
   if (status === 403) {
     // HubSpot names what is missing (MISSING_SCOPES + required scopes): say it as it is.
@@ -55,6 +58,7 @@ function explain(status: number, body: string): string {
       /* not JSON */
     }
     scopes = [...new Set(scopes)].filter((x) => /^[a-z][a-z0-9_.-]{1,60}$/.test(x)).slice(0, 6)
+    if (personal) return 'Accès refusé par HubSpot : ta clé d’accès personnelle doit avoir « Design Manager » coché (Préférences › Sécurité › Clé d’accès personnelle › Modifier les autorisations), puis copie-la à nouveau.'
     const why = /MISSING_SCOPES/.test(body)
       ? `il manque ${scopes.length ? `le droit ${scopes.map((x) => `« ${x} »`).join(' ou ')}` : 'les droits « cms.source_code.read » et « cms.source_code.write »'} à l’application privée (Champs d’application, puis « Valider les modifications »)`
       : 'la clé doit donner accès au Design Manager : droits « cms.source_code.read » et « cms.source_code.write » pour une application privée, ou « Design Manager » coché pour une clé d’accès personnelle'
@@ -107,6 +111,18 @@ export class HubSpot {
     this.key = token.trim()
   }
 
+  private get personal() {
+    return !isPrivateAppKey(this.key)
+  }
+
+  /** Design Manager call with a personal access key (filemapper, `portalId` of the key). */
+  private async mapper(route: 'upload' | 'stream' | 'meta', path: string, params: Record<string, string> = {}, init: RequestInit = {}): Promise<Response> {
+    const { portalId } = await exchange(this.key)
+    const where = route === 'meta' ? path.split('/').map(encodeURIComponent).join('/') : encodeURIComponent(path)
+    const q = new URLSearchParams({ ...params, ...(portalId ? { portalId } : {}) })
+    return this.call(`${FILEMAPPER}/${route}/${where}?${q}`, init)
+  }
+
   private async bearer(): Promise<string> {
     return isPrivateAppKey(this.key) ? this.key : (await exchange(this.key)).token
   }
@@ -146,16 +162,20 @@ export class HubSpot {
     // The key must also reach the Design Manager (scope `cms.source_code.read`). Probe an
     // ordinary path (a missing folder answers 404, which is fine); HubSpot's own
     // folders (@hubspot) may be refused even with the right scope.
-    const probe = await this.source('/published/metadata/neon-sandbox', { headers: { Accept: 'application/json' } })
-    if (probe.status === 401 || probe.status === 403) throw new HubSpotError(explain(probe.status, await probe.text().catch(() => '')), probe.status)
+    const probe = this.personal
+      ? await this.mapper('meta', 'neon-sandbox', {}, { headers: { Accept: 'application/json' } })
+      : await this.source('/published/metadata/neon-sandbox', { headers: { Accept: 'application/json' } })
+    if (probe.status === 401 || probe.status === 403) throw new HubSpotError(explain(probe.status, await probe.text().catch(() => ''), this.personal), probe.status)
     return { portalId: data.portalId ? String(data.portalId) : '', name: data.companyName ?? data.uiDomain ?? '' }
   }
 
   async upload(path: string, content: string, env: 'published' | 'draft' = 'published'): Promise<void> {
     const form = new FormData()
     form.append('file', new Blob([content], { type: 'application/octet-stream' }), path.split('/').pop()!)
-    const res = await this.source(`/${env}/content/${enc(path)}`, { method: 'PUT', body: form })
-    if (!res.ok) throw new HubSpotError(explain(res.status, await res.text().catch(() => '')), res.status)
+    const res = this.personal
+      ? await this.mapper('upload', path, { buffer: String(env === 'draft'), environmentId: '1' }, { method: 'POST', body: form })
+      : await this.source(`/${env}/content/${enc(path)}`, { method: 'PUT', body: form })
+    if (!res.ok) throw new HubSpotError(explain(res.status, await res.text().catch(() => ''), this.personal), res.status)
   }
 
   /** Writes a module folder: every non-empty file (module.js only when there is one). */
@@ -170,18 +190,22 @@ export class HubSpot {
   }
 
   async read(path: string): Promise<string | null> {
-    const res = await this.source(`/published/content/${enc(path)}`, { headers: { Accept: 'application/octet-stream' } })
+    const res = this.personal
+      ? await this.mapper('stream', path, { buffer: 'false', environmentId: '1' }, { headers: { Accept: 'application/octet-stream' } })
+      : await this.source(`/published/content/${enc(path)}`, { headers: { Accept: 'application/octet-stream' } })
     if (res.status === 404) return null
-    if (!res.ok) throw new HubSpotError(explain(res.status, await res.text().catch(() => '')), res.status)
+    if (!res.ok) throw new HubSpotError(explain(res.status, await res.text().catch(() => ''), this.personal), res.status)
     return res.text()
   }
 
   /** Children of a folder: sub-folders and `.module` folders. */
   async list(folder: string): Promise<{ folders: string[]; modules: string[] }> {
     const f = cleanFolder(folder)
-    const res = await this.source(`/published/metadata/${enc(f)}`, { headers: { Accept: 'application/json' } })
+    const res = this.personal
+      ? await this.mapper('meta', f, {}, { headers: { Accept: 'application/json' } })
+      : await this.source(`/published/metadata/${enc(f)}`, { headers: { Accept: 'application/json' } })
     if (res.status === 404) return { folders: [], modules: [] }
-    if (!res.ok) throw new HubSpotError(explain(res.status, await res.text().catch(() => '')), res.status)
+    if (!res.ok) throw new HubSpotError(explain(res.status, await res.text().catch(() => ''), this.personal), res.status)
     const meta = (await res.json()) as { children?: unknown[] }
     const names = (meta.children ?? []).filter((c): c is string => typeof c === 'string')
     return { modules: names.filter((n) => n.endsWith('.module')).sort(), folders: names.filter((n) => !n.includes('.')).sort() }
