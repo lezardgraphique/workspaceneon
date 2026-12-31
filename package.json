@@ -45,10 +45,10 @@
     "@vitejs/plugin-react": "6.3.1",
     "drizzle-kit": "1.0.0-beta.22",
     "lucide-react": "1.94.0",
-    "rimraf": "6.1.5",
+    "rimraf": "6.1.6",
     "tailwindcss": "4.3.3",
     "typescript": "7.1.2",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   },
   "pnpm": {
     "overrides": {
