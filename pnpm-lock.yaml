@@ -10,7 +10,7 @@ overrides:
   sharp: '>=0.35.5'
   toml: '>=5.0.1'
   glob@>=9 <14.0.6: ^14.0.6
-  minimatch@<11.0.8: ^11.0.8
+  minimatch@<11.0.8: '>=11.0.25'
   tar@<8.0.2: ^8.0.2
   ws@>=8.0.0 <8.23.0: ^8.23.0
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
@@ -3292,10 +3292,6 @@ packages:
     resolution: {integrity: sha512-vqiC06CuhBTUdZH+RYl8sFrL096vA45Ok5ISO6sE/Mr1jRbGH4Csnhi8f3wKVl7x8mO4Au7Ir9D3Oyv1VYMFJw==}
     engines: {node: '>=12'}
 
-  minimatch@11.0.18:
-    resolution: {integrity: sha512-sL8R+gWZvASkF/qbV/71se5RXpyx5SkNvOZbJUVQX5fHHVnuMKJ5nm3l+pAyr+nlaYuKdRJLikWQDD4w324DvA==}
-    engines: {node: 20 || >=22}
-
   minimatch@11.0.31:
     resolution: {integrity: sha512-0VVQGntbs5RFfnaw6ANgBB/l2Vxwxah4TK+yhXnTkpSpnQiBksd+msHqiZj3qhn3iTwZpFWTXZPfnOQCMTtcfA==}
     engines: {node: 20 || >=22}
@@ -5267,7 +5263,7 @@ snapshots:
       junk: 4.0.1
       locate-path: 7.2.0
       merge-options: 3.0.4
-      minimatch: 11.0.18
+      minimatch: 11.0.31
       normalize-path: 3.0.0
       p-map: 7.1.2
       path-exists: 5.0.0
@@ -7447,11 +7443,6 @@ snapshots:
 
   mimic-fn@4.0.0: {}
 
-  minimatch@11.0.18:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.14
-      brace-expansion: 5.1.6
-
   minimatch@11.0.31:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.14
@@ -7840,7 +7831,7 @@ snapshots:
 
   readdir-glob@3.0.0:
     dependencies:
-      minimatch: 11.0.18
+      minimatch: 11.0.31
 
   readdirp@5.1.1: {}
 
