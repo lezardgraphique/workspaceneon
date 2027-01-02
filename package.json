@@ -9,7 +9,7 @@
     "test": "npx --yes tsx@4 scripts/verifier-moteur.mts && npx --yes tsx@4 scripts/verifier-imports.mts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.23.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource/chakra-petch": "^5.3.1",
     "@fontsource/instrument-sans": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
@@ -19,9 +19,9 @@
     "@netlify/identity": "^2.0.1",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-devtools": "0.10.17",
-    "@tanstack/react-router": "1.171.0",
-    "@tanstack/react-router-devtools": "1.167.5",
-    "@tanstack/react-start": "1.170.1",
+    "@tanstack/react-router": "1.172.1",
+    "@tanstack/react-router-devtools": "1.167.7",
+    "@tanstack/react-start": "1.170.3",
     "@tanstack/react-store": "0.11.4",
     "@tanstack/store": "0.11.3",
     "drizzle-orm": "1.0.0-beta.22",
@@ -29,7 +29,7 @@
     "happy-dom": "^21.0.4",
     "highlight.js": "11.13.0",
     "htmlparser2": "^12.0.0",
-    "lucide-react": "1.94.0",
+    "lucide-react": "1.97.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.5",
@@ -42,13 +42,13 @@
     "@types/node": "22.20.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "drizzle-kit": "1.0.0-beta.22",
-    "lucide-react": "1.94.0",
-    "rimraf": "6.1.5",
+    "lucide-react": "1.97.0",
+    "rimraf": "6.1.7",
     "tailwindcss": "4.3.3",
     "typescript": "7.1.2",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   },
   "pnpm": {
     "overrides": {
